@@ -43,13 +43,13 @@ function initials(role: string): string {
 }
 
 function readinessCopy(readiness: number, mocksDone: number): { head: string; line: string } {
-  if (mocksDone === 0) return { head: "Let's begin", line: "Your first mock sets the baseline — a few reps and the nerves start to fade." };
+  if (mocksDone === 0) return { head: "Let's begin", line: "Finish your first mock to see a score here." };
   // Labels come from the shared verdict (lib/score) so the dashboard and report never disagree.
   const head = verdictLabel(readiness);
   if (readiness >= 85) return { head: `${head} 🎯`, line: "You're sharp. Keep the edge with a mock every couple of days." };
   if (readiness >= 70) return { head, line: "A couple more focused mocks and you'll cross 85." };
   if (readiness >= 50) return { head, line: "Solid base. Target your weakest skill below to climb faster." };
-  return { head, line: "Every mock counts — keep going and watch the trend rise." };
+  return { head, line: "Finish another mock to compare it with your previous results." };
 }
 
 /** area + line sparkline path for a series */
@@ -120,8 +120,8 @@ export default function DashboardPage() {
   const rc = measured
     ? readinessCopy(readiness, mocksDone)
     : !active && data?.readinessEstimatedPending
-      ? { head: "Couldn't measure reliably", line: "Your last measurement was scored offline while our AI was briefly down — re-take a Readiness Check for an accurate number." }
-      : { head: "Not measured yet", line: "Take a Readiness Check for an honest read of where you stand — practice builds it, checks measure it." };
+      ? { head: "Couldn't measure reliably", line: "Your last Readiness Check couldn’t be scored reliably. Take another to get a new score." }
+      : { head: "Not measured yet", line: "Take a Readiness Check to get your first score." };
   // Demo persona ("Demo Admin") reads oddly as a first name ("Hey, Demo") — greet it in full.
   const firstName = (isDemoPath() ? user?.name : user?.name?.split(/\s+/)[0]) ?? "there";
   const typeName = active ? TYPE_LABEL[active.type] : null;
@@ -131,7 +131,7 @@ export default function DashboardPage() {
   if (mocksDone === 0) {
     const steps = [
       { n: 1, t: "Take a Readiness Check", d: "A short mixed interview that shows exactly where you stand today." },
-      { n: 2, t: "Practice your weak sections", d: "HR, technical, behavioural or project — drill what needs it, no pressure." },
+      { n: 2, t: "Practice your weak sections", d: "Choose HR, technical, behavioural or project questions based on your results." },
       { n: 3, t: "Watch your readiness climb", d: "Every mock updates your journey so you can see real progress." },
     ];
     return (
@@ -140,14 +140,14 @@ export default function DashboardPage() {
           <div className="db-head">
             <div>
               <h1 className="db-hi">Welcome, {firstName} 👋</h1>
-              <p className="db-sub">No data yet — let&apos;s find your starting line.</p>
+              <p className="db-sub">Your results will appear after your first round.</p>
             </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginBottom: 20 }}>
             {steps.map((s) => (
               <div key={s.n} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: 16, boxShadow: "var(--sh)" }}>
-                <div style={{ width: 26, height: 26, borderRadius: 8, background: "var(--grad)", color: "#fff", fontWeight: 800, fontSize: 13, display: "grid", placeItems: "center", marginBottom: 10 }}>{s.n}</div>
+                <div className="db-step-number" style={{ width: 26, height: 26, borderRadius: 8, color: "#fff", fontWeight: 800, fontSize: 13, display: "grid", placeItems: "center", marginBottom: 10 }}>{s.n}</div>
                 <h4 style={{ fontSize: 14.5, margin: "0 0 5px", letterSpacing: "-0.01em" }}>{s.t}</h4>
                 <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>{s.d}</p>
               </div>
@@ -159,7 +159,7 @@ export default function DashboardPage() {
             <div className="inv-body">
               <div className="inv-tag">🧭 Readiness Check · ~8 min</div>
               <h3>Ready? Let&apos;s find your starting line.</h3>
-              <p>Take a quick check across every section — HR, technical, behavioural and project — and we&apos;ll show you exactly where you stand and what to practise first.</p>
+              <p>Answer questions across HR, technical, behavioural and project rounds to see which section needs more practice.</p>
             </div>
             <Link href="/mock/checkpoint" className="btn w">Take your first Readiness Check →</Link>
           </div>
@@ -167,8 +167,8 @@ export default function DashboardPage() {
           {usage && (
             <p className="db-usage">
               {usage.remaining < 0
-                ? "Unlimited mocks (PRO) ✨"
-                : `${usage.remaining} free mock${usage.remaining === 1 ? "" : "s"} left this month`}
+                ? "Unlimited sessions (PRO) ✨"
+                : `${usage.remaining} free session${usage.remaining === 1 ? "" : "s"} left this month`}
             </p>
           )}
         </div>
@@ -185,14 +185,14 @@ export default function DashboardPage() {
             <h1 className="db-hi">Hey, {firstName} 👋</h1>
             <p className="db-sub">
               {delta > 0
-                ? "You're getting sharper — your scores are trending up. Keep the momentum."
+                ? "Your recent scores are trending up."
                 : "Every mock builds the muscle. Let's push your readiness up today."}
             </p>
             {usage && (
               <p className="db-usage">
                 {usage.remaining < 0
                   ? "Unlimited mocks (PRO) ✨"
-                  : `${usage.used} of ${usage.limit} free mocks used this month · ${usage.remaining} left`}
+                  : `${usage.used} of ${usage.limit} free sessions used this month · ${usage.remaining} left`}
               </p>
             )}
           </div>
@@ -206,16 +206,16 @@ export default function DashboardPage() {
           <>
             {data.plan.dueCheckpoint && (
               <div className="db-remind">
-                <span>🧭 It&apos;s been {data.plan.mocksSinceCheckpoint} mocks since your last readiness check — take a fresh one to see how far you&apos;ve come.</span>
+                <span>🧭 It&apos;s been {data.plan.mocksSinceCheckpoint} mocks since your last Readiness Check. Take another to compare your scores.</span>
                 <Link href="/mock/checkpoint" className="btn sm">Readiness Check →</Link>
               </div>
             )}
             <div className="db-plan">
               <div className="pl-h">📌 What to practise next</div>
               {data.plan.weakestSection ? (
-                <p>Your weakest section is <b>{TYPE_LABEL[data.plan.weakestSection]}</b>{data.plan.weakestScore != null ? ` (${data.plan.weakestScore})` : ""} — a couple of focused mocks there is your fastest way to lift readiness.</p>
+                <p>Your weakest section is <b>{TYPE_LABEL[data.plan.weakestSection]}</b>{data.plan.weakestScore != null ? ` (${data.plan.weakestScore})` : ""} in your last Readiness Check. Try a practice round in that section.</p>
               ) : (
-                <p>Keep practising across sections — take a readiness check anytime to re-measure where you stand.</p>
+                <p>You can take another Readiness Check whenever you want to compare results.</p>
               )}
               {roleDomain(data.plan.role) && (
                 <p className="pl-domain">🎯 As a <b>{DOMAIN_LABEL[roleDomain(data.plan.role)!]}</b> candidate, your prep stays on the sections that matter for that track.</p>
@@ -233,7 +233,7 @@ export default function DashboardPage() {
             <div className="inv-body">
               <div className="inv-tag">🧭 Readiness Check · ~10 min</div>
               <h3>See where you actually stand.</h3>
-              <p>Take a readiness check across every section for an honest read of where you stand — and a plan for what to practise next.</p>
+              <p>Take a Readiness Check to see your scores across all four sections and get practice suggestions.</p>
             </div>
             <Link href="/mock/checkpoint" className="btn">Take a readiness check →</Link>
           </div>
@@ -265,7 +265,7 @@ export default function DashboardPage() {
             </p>
             <div className="db-ready">
               <div className="rp-ring" style={{ ["--v" as string]: `${readiness ?? 0}`, ["--ring" as string]: scoreColor(readiness) }}>
-                <b>{readiness ?? "—"}</b>
+                <b>{readiness ?? "-"}</b>
               </div>
               <div className="copy">
                 {measured && delta !== 0 && (
@@ -323,7 +323,7 @@ export default function DashboardPage() {
         <div className="db-stats">
           <div className="db-tile"><div className="n">{mocksDone}</div><div className="l">Mocks done</div></div>
           <div className="db-tile"><div className="n">{avgScore}<small>/100</small></div><div className="l">Avg score</div></div>
-          <div className="db-tile"><div className="n">{best ?? "—"}{best != null && <small>/100</small>}</div><div className="l">Best score</div></div>
+          <div className="db-tile"><div className="n">{best ?? "-"}{best != null && <small>/100</small>}</div><div className="l">Best score</div></div>
           <div className="db-tile"><div className="n">🔥 {data?.streakDays ?? 0}</div><div className="l">Day streak</div></div>
         </div>
 
@@ -349,7 +349,7 @@ export default function DashboardPage() {
                 {active.weakest && (
                   <p className="db-skill-note">
                     Weakest here is <b>{active.weakest}</b>
-                    {activeWeakScore != null ? ` (${activeWeakScore})` : ""} — target it in your next {typeName} mock.
+                    {activeWeakScore != null ? ` (${activeWeakScore})` : ""}. Focus on it in your next {typeName} mock.
                   </p>
                 )}
               </>
@@ -375,7 +375,7 @@ export default function DashboardPage() {
                     );
                   })}
                 </div>
-                <p className="db-types-note">Each type is scored on its own rubric — a fair, like-with-like comparison. Tap one to focus the dashboard.</p>
+                <p className="db-types-note">Select a round type to compare scores from rounds using the same rubric.</p>
               </>
             ) : (
               <>
@@ -391,7 +391,7 @@ export default function DashboardPage() {
               <Link href="/reports" className="db-viewall">View all <FiArrowRight /></Link>
             </div>
             {recent.length === 0 ? (
-              <p className="empty">No {typeName} mocks yet — start one to see it here.</p>
+              <p className="empty">No {typeName} mocks yet. Results will appear here after you finish one.</p>
             ) : recent.slice(0, 4).map((m) => {
               const done = m.status === "COMPLETED";
               return (
@@ -400,14 +400,14 @@ export default function DashboardPage() {
                   <span className="main">
                     <span className="role">{m.role}</span>
                     <span className="meta"><span style={{ color: STATUS_COLOR[m.status]?.fg, fontWeight: 700 }}>{STATUS_LABEL[m.status] ?? m.status}</span>{!active && m.interviewType ? <> · <span style={{ color: TYPE_COLOR[m.interviewType], fontWeight: 700 }}>{TYPE_LABEL[m.interviewType]}</span></>
-                      : !active && m.kind === "CHECKPOINT" ? <> · <span style={{ color: "var(--brand)", fontWeight: 700 }}>🧭 Readiness Check</span></>
+                      : !active && m.kind === "CHECKPOINT" ? <> · <span style={{ color: "var(--brandink)", fontWeight: 700 }}>🧭 Readiness Check</span></>
                       : !active && m.kind === "INTERVIEW" ? <> · <span style={{ color: "var(--brandink)", fontWeight: 700 }}>Mock Interview</span></> : ""}</span>
                   </span>
                   {done ? (
-                    <span className="db-mscore" style={{ color: scoreColor(m.score) }}>{m.score ?? "—"}</span>
+                    <span className="db-mscore" style={{ color: scoreColor(m.score) }}>{m.score ?? "-"}</span>
                   ) : (
                     <span className="db-mscore mini" style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ color: "var(--brand)", fontWeight: 700, fontSize: 12 }}>Resume</span>
+                      <span style={{ color: "var(--brandink)", fontWeight: 700, fontSize: 12 }}>Resume</span>
                       <button
                         title="Discard this unfinished mock"
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); discard(m.id); }}

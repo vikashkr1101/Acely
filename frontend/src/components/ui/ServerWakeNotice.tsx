@@ -21,8 +21,8 @@ export function ServerWakeNotice() {
   const title = waited < 45_000 ? "Waking up the server…" : "Almost there…";
   const body =
     waited < 45_000
-      ? "The server goes to sleep when it hasn’t been used for a while, and it’s starting up now. This usually takes under a minute. Please keep this page open — you’ll continue automatically."
-      : "The server is taking a little longer than usual to start. Thanks for your patience — please keep this page open.";
+      ? "The server goes to sleep when it hasn’t been used for a while, and it’s starting up now. This usually takes under a minute. Keep this page open to continue automatically."
+      : "The server is taking a little longer than usual to start. Keep this page open while it starts.";
 
   return (
     <div

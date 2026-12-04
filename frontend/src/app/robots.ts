@@ -10,6 +10,10 @@ export default function robots(): MetadataRoute.Robots {
         "/dashboard",
         "/mock",
         "/reports",
+        "/study",
+        "/upcoming",
+        "/resume",
+        "/prep", // the signed-in copy; the public one is /interview-tips
         "/journey",
         "/profile",
         "/admin",

@@ -1,19 +1,27 @@
-import type { InterviewType, InterviewTrack } from "@/lib/api";
+import type { InterviewType, InterviewTrack, QuestionKind, SessionOrigin } from "@/lib/api";
 
 // ── One place for interview-type + session-status colours & labels. ──
 // Change a colour here and it updates everywhere (dashboard, journey, reports, report).
 
-export const TYPE_LABEL: Record<InterviewType, string> = {
-  HR: "HR", TECHNICAL: "Technical", BEHAVIORAL: "Behavioral", PROJECT: "Project",
+export const TYPE_LABEL: Record<QuestionKind, string> = {
+  HR: "HR", TECHNICAL: "Technical", BEHAVIORAL: "Behavioral", PROJECT: "Project", KNOWLEDGE: "Study",
+};
+/** Sessions started from the Resume / Study tabs — how they're named in lists and reports. */
+export const ORIGIN_LABEL: Record<SessionOrigin, string> = {
+  RESUME: "Resume questions", NOTES: "Study · your notes", SUBJECT: "Study", PLAN: "Upcoming interview",
+};
+export const ORIGIN_COLOR: Record<SessionOrigin, string> = {
+  RESUME: "var(--track-resume)", NOTES: "var(--track-study)", SUBJECT: "var(--track-study)", PLAN: "var(--brand)",
 };
 
 // Considered categorical palette — deliberately distinct from the brand magenta,
 // which is reserved for the readiness metric itself.
-export const TYPE_COLOR: Record<InterviewType, string> = {
-  HR: "#f59e0b", TECHNICAL: "#6366f1", BEHAVIORAL: "#10b981", PROJECT: "#ec4899",
+export const TYPE_COLOR: Record<QuestionKind, string> = {
+  HR: "var(--track-hr)", TECHNICAL: "var(--track-technical)", BEHAVIORAL: "var(--track-behavioral)",
+  PROJECT: "var(--track-project)", KNOWLEDGE: "var(--track-study)",
 };
 export const TYPE_COLOR_BG: Record<InterviewType, string> = {
-  HR: "#fdf1e0", TECHNICAL: "#eef0fe", BEHAVIORAL: "#e7f8ee", PROJECT: "#fde7f3",
+  HR: "var(--warning-bg)", TECHNICAL: "var(--info-bg)", BEHAVIORAL: "var(--success-bg)", PROJECT: "var(--track-project-bg)",
 };
 
 // Session status — its own "feel": indigo = active, green = done, grey = discarded.
@@ -22,9 +30,9 @@ export const STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: "In progress", COMPLETED: "Completed", ABANDONED: "Discarded",
 };
 export const STATUS_COLOR: Record<string, { fg: string; bg: string }> = {
-  IN_PROGRESS: { fg: "#6366f1", bg: "#eef0fe" },
-  COMPLETED: { fg: "#16a34a", bg: "#e7f8ee" },
-  ABANDONED: { fg: "#8b90a8", bg: "#f0f1f7" },
+  IN_PROGRESS: { fg: "var(--info-text)", bg: "var(--info-bg)" },
+  COMPLETED: { fg: "var(--success-text)", bg: "var(--success-bg)" },
+  ABANDONED: { fg: "var(--muted)", bg: "var(--bg2)" },
 };
 
 // ── Benchmark track + stack (shared by the Readiness Check setup + Settings). ──

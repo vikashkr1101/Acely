@@ -4,8 +4,8 @@ import { DemoChrome } from "@/components/demo/DemoChrome";
 
 const TITLE = "Acely live demo: a real AI-scored interview journey";
 const DESC =
-  "No sign-up. Explore a real candidate's readiness score, graded answers with evidence, a retry that " +
-  "went from 58 to 91, and progress over time. Takes under a minute.";
+  "No sign-up. Explore a real candidate's readiness score, graded answers with evidence, an exam paper set " +
+  "from their own notes, the questions asked about their resume, and progress over time.";
 
 export const metadata: Metadata = {
   title: "Live demo",

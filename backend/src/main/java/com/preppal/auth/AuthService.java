@@ -51,7 +51,7 @@ public class AuthService {
     public SignupResponse signup(SignupRequest req) {
         String email = req.email().toLowerCase().trim();
         if (users.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "That email is already registered — try logging in.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already registered. Log in to continue.");
         }
         // No user row yet: hold the signup in pending_signup until the code is confirmed. Re-signing up
         // with the same unverified email refreshes this row, so the latest attempt's password wins.
@@ -75,7 +75,7 @@ public class AuthService {
             if (ps != null && passwordEncoder.matches(req.password(), ps.getPasswordHash())) {
                 issuePendingCode(ps);
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Please verify your email — we just sent you a fresh code.");
+                        "Check your inbox for a new verification code.");
             }
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
@@ -92,22 +92,22 @@ public class AuthService {
         String code = rawCode.trim();
         if (users.existsByEmail(email)) {
             // Already a real, verified account — never hand out a session here without credentials.
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email is already verified — please log in.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Your email is already verified. Log in to continue.");
         }
         PendingSignup ps = pendingSignups.findById(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "That code is invalid or expired — tap resend for a new one."));
+                        "That code is invalid or expired. Request a new code."));
         if (ps.getExpiresAt().isBefore(Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code has expired — tap resend for a new one.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code has expired. Request a new code.");
         }
         if (ps.getAttempts() >= MAX_VERIFY_ATTEMPTS) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Too many wrong attempts — tap resend for a new code.");
+                    "Too many attempts. Request a new code.");
         }
         if (!ps.getCodeHash().equals(sha256(code))) {
             ps.setAttempts(ps.getAttempts() + 1);
             pendingSignups.save(ps);
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code isn't right — check it and try again.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code doesn’t match. Check it and try again.");
         }
         // Success → the account becomes real and verified; the pending row is consumed.
         User user = User.builder()
@@ -165,10 +165,10 @@ public class AuthService {
     public AuthResponse resetPassword(String rawToken, String newPassword) {
         PasswordResetToken token = resetTokens.findByTokenHashAndUsedFalse(sha256(rawToken))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "This reset link is invalid or already used — please request a new one."));
+                        "This reset link is invalid or has already been used. Request a new one."));
         if (token.getExpiresAt().isBefore(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "This reset link has expired — please request a new one.");
+                    "This reset link has expired. Request a new one.");
         }
         User user = users.findById(token.getUserId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account not found."));

@@ -17,6 +17,12 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
 
     long countByUserIdAndCreatedAtAfter(UUID userId, Instant after);
 
+    /** Rounds that count toward the monthly allowance: everything except the steps of a plan (the plan itself is charged). */
+    @Query("select count(s) from InterviewSession s where s.userId = :userId and s.createdAt >= :after and s.planId is null")
+    long countChargeableSince(UUID userId, Instant after);
+
+    List<InterviewSession> findByPlanIdOrderByCreatedAtAsc(UUID planId);
+
     // ── admin insights ──
     long countByCreatedAtAfter(Instant since);
 

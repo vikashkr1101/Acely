@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { DEMO_RETRY_QUESTION_ID, DEMO_RETRY_REPORT_ID, DEMO_TOUR_EVENT, openAccountGate } from "@/lib/demo";
+import { DEMO_NOTES_REPORT_ID, DEMO_RETRY_QUESTION_ID, DEMO_RETRY_REPORT_ID, DEMO_TOUR_EVENT, openAccountGate } from "@/lib/demo";
 import { trackDemo } from "@/lib/demo/track";
 import { demoFacts } from "@/lib/demo/api";
 
@@ -34,7 +34,7 @@ const STEPS: Step[] = [
   {
     route: "/demo/dashboard",
     target: '[data-tour="readiness"]',
-    title: "An honest readiness score",
+    title: "Readiness Check results",
     body: (
       <>
         <b>{F.readiness}</b>{" "}is this candidate&apos;s interview readiness: the average of their
@@ -81,7 +81,52 @@ const STEPS: Step[] = [
     ),
   },
   {
-    route: "/demo/journey",
+    route: "/demo/upcoming",
+    target: '[data-step="RESUME"]',
+    title: "Upcoming Interview: a plan for one job",
+    body: (
+      <>
+        This candidate pasted a job description. Acely read it with their resume and wrote this plan:
+        the questions they are most likely to get, where they already match, and an introduction for
+        that job. Two steps are done; each one is a short scored round.
+      </>
+    ),
+  },
+  {
+    route: "/demo/study",
+    target: '[data-tour="study-subjects"]',
+    title: "Study: the concept rounds freshers face",
+    body: (
+      <>
+        Pick a core subject and a topic, or switch to <b>My notes</b> to be asked from your own material.
+        Choose interview style, or an exam paper with your own mix of 2, 5 and 10 mark questions.
+      </>
+    ),
+  },
+  {
+    route: `/demo/reports/${DEMO_NOTES_REPORT_ID}`,
+    target: ".rpv-q",
+    title: "An exam paper, marked like one",
+    body: (
+      <>
+        This paper was set from the candidate&apos;s own DBMS notes. Every answer is marked out of its
+        marks and checked against the part of the notes it came from.
+      </>
+    ),
+  },
+  {
+    route: "/demo/resume",
+    target: '[data-tour="resume-map"]',
+    title: "Resume: practise questions about your highlights",
+    body: (
+      <>
+        Acely read this resume and picked out the lines worth asking about. The bar shows which ones the
+        candidate defended well, which were <b>weak</b>, and which haven&apos;t been asked yet.
+      </>
+    ),
+  },
+  {
+    route: "/demo/resume",
     target: '[data-tour="bts"]',
     extra: "bts",
     title: "Behind the scenes",
@@ -93,14 +138,14 @@ const STEPS: Step[] = [
     ),
   },
   {
-    route: "/demo/journey",
+    route: "/demo/resume",
     target: null,
     extra: "practice",
     title: "Now it's your turn",
     body: (
       <>
         Everything you just saw is a real journey with real AI scoring. Want to know where <b>you</b>{" "}stand?
-        Take a real practice: it&apos;s free.
+        Create a free account to try your own round.
       </>
     ),
   },
@@ -129,7 +174,8 @@ function placeCard(rect: Rect, cardHeight: number) {
   else if (rect.top - PAD - gap - cardHeight > 58) top = rect.top - PAD - gap - cardHeight;
   else top = Math.max(58, vh - cardHeight - 16); // too tall for either side: dock low, keep its top readable
   const left = Math.max(16, Math.min(vw - w - 16, rect.left + rect.width / 2 - w / 2));
-  return { top, left };
+  const maxTop = Math.max(12, vh - cardHeight - 12);
+  return { top: Math.max(Math.min(58, maxTop), Math.min(top, maxTop)), left };
 }
 
 /** Layout measured for ONE step (keyed by index, so a new step starts unmeasured without a reset). */
@@ -293,7 +339,7 @@ export function DemoTour({ onOpenBts }: { onOpenBts: () => void }) {
           {index > 0 && <button className="dm-pbtn" onClick={back}>Back</button>}
           {last ? (
             <button className="dm-pbtn primary" onClick={() => { finish("complete"); openAccountGate(); }}>
-              Take a real practice →
+              Start practising →
             </button>
           ) : (
             <button className="dm-pbtn primary" onClick={next}>Next</button>

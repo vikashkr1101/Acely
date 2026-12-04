@@ -16,14 +16,14 @@ function healthColor(pct: number) {
   return pct >= 97 ? "#16a34a" : pct >= 90 ? "#d97706" : "#dc2626";
 }
 function since(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   return d <= 0 ? "today" : d === 1 ? "1d ago" : `${d}d ago`;
 }
 /** Guided-tour steps, in order — mirrors STEPS in components/demo/DemoTour.tsx. */
 const DEMO_STEPS = ["Readiness score", "Graded evidence", "Retry 58 → 91", "Journey", "Behind the scenes", "Your turn"];
 function pct(n: number, d: number) {
-  return d ? `${Math.round((100 * n) / d)}%` : "—";
+  return d ? `${Math.round((100 * n) / d)}%` : "-";
 }
 const CAT_TAG: Record<string, { c: string; bg: string; label: string }> = {
   INTERVIEW: { c: "var(--brandink)", bg: "var(--soft)", label: "Interview" },
@@ -64,7 +64,7 @@ export default function AdminPage() {
       setToast(`Deleted ${r.deleted} row${r.deleted === 1 ? "" : "s"}`);
       setData(await api.adminInsights());
     } catch {
-      setToast("Delete failed — try again.");
+      setToast("Couldn’t delete. Try again.");
     } finally {
       setPruning(false);
       setTimeout(() => setToast(null), 3200);
@@ -86,10 +86,10 @@ export default function AdminPage() {
 
   const kpis: { l: string; v: React.ReactNode; d: string; onClick?: () => void }[] = [
     { l: "Users", v: data.totalUsers.toLocaleString(), d: "tap to see the list", onClick: () => setView("users") },
-    { l: "Active 7d", v: data.activeUsers7d.toLocaleString(), d: data.totalUsers ? `${Math.round((100 * data.activeUsers7d) / data.totalUsers)}% of users` : "—" },
+    { l: "Active 7d", v: data.activeUsers7d.toLocaleString(), d: data.totalUsers ? `${Math.round((100 * data.activeUsers7d) / data.totalUsers)}% of users` : "-" },
     { l: "Mocks", v: data.totalMocks.toLocaleString(), d: `+${data.mocks7d} this week` },
     { l: "Completion", v: `${data.completionRate}%`, d: "finished vs started" },
-    { l: "Avg readiness", v: data.avgReadiness ?? "—", d: "measurements only" },
+    { l: "Avg readiness", v: data.avgReadiness ?? "-", d: "measurements only" },
     { l: "Est. rate", v: `${data.estimatedRatePct}%`, d: "offline-scored" },
   ];
   const signMax = Math.max(1, ...data.signupsWeekly);
@@ -136,7 +136,7 @@ export default function AdminPage() {
                   <td style={{ padding: "10px 8px 10px 0", textAlign: "right", color: "var(--muted)", whiteSpace: "nowrap" }}>{new Date(u.joined).toLocaleDateString()}</td>
                   <td style={{ padding: "10px 8px 10px 0", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{u.mocks}</td>
                   <td style={{ padding: "10px 8px 10px 0", textAlign: "right", color: "var(--muted)", whiteSpace: "nowrap" }}>{since(u.lastActive)}</td>
-                  <td style={{ padding: "10px 0", textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{u.readiness ?? "—"}</td>
+                  <td style={{ padding: "10px 0", textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{u.readiness ?? "-"}</td>
                 </tr>
               ))}
             </tbody>
@@ -152,7 +152,7 @@ export default function AdminPage() {
         <h3 style={{ fontSize: 14 }}>All feedback</h3>
         {fb && (
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-            <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.avgRating ?? "—"}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>avg ★</span></span>
+            <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.avgRating ?? "-"}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>avg ★</span></span>
             <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.total}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>total</span></span>
             <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.thisWeek}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>this week</span></span>
           </div>
@@ -168,7 +168,7 @@ export default function AdminPage() {
             const tag = CAT_TAG[f.category] ?? { c: "var(--muted)", bg: "var(--bg)", label: f.category };
             return (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "72px 1fr 110px", gap: 12, padding: "12px 0", borderTop: "1px solid var(--line)", alignItems: "start" }}>
-                <span style={{ color: "#f5b301", fontSize: 13, whiteSpace: "nowrap" }}>{f.rating ? "★".repeat(f.rating) + "☆".repeat(5 - f.rating) : "—"}</span>
+                <span style={{ color: "#f5b301", fontSize: 13, whiteSpace: "nowrap" }}>{f.rating ? "★".repeat(f.rating) + "☆".repeat(5 - f.rating) : "-"}</span>
                 <span style={{ fontSize: 13.5 }}>
                   <span style={{ display: "inline-block", fontSize: 10, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", borderRadius: 999, padding: "2px 8px", marginRight: 7, color: tag.c, background: tag.bg }}>{tag.label}</span>
                   {f.message || <span style={{ color: "var(--faint)" }}>(no message)</span>}
@@ -185,7 +185,7 @@ export default function AdminPage() {
   );
 
   const TH: React.CSSProperties = { fontSize: 10.5, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--faint)" };
-  const flag = (on: boolean) => <span style={{ color: on ? "#16a34a" : "var(--faint)", fontWeight: 900 }}>{on ? "✓" : "·"}</span>;
+  const flag = (on: boolean) => <span style={{ color: on ? "var(--success-text)" : "var(--faint)", fontWeight: 900 }}>{on ? "✓" : "·"}</span>;
   const demoPanel = !demo ? (
     <div style={CARD}><p style={{ fontSize: 13, color: "var(--muted)" }}>Loading demo visits…</p></div>
   ) : (() => {
@@ -293,8 +293,8 @@ export default function AdminPage() {
                       <td style={{ padding: "10px 8px 10px 0", whiteSpace: "nowrap", color: "var(--muted)" }}>{new Date(v.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                       <td style={{ padding: "10px 8px 10px 0", fontWeight: 700 }}>{v.source ?? <span style={{ color: "var(--faint)", fontWeight: 600 }}>direct</span>}</td>
                       <td style={{ padding: "10px 8px 10px 0", color: "var(--muted)" }}>{v.mobile ? "📱 Mobile" : "💻 Desktop"}</td>
-                      <td style={{ padding: "10px 8px 10px 0", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: v.completed ? "#16a34a" : "var(--ink)" }}>
-                        {v.completed ? "✓ done" : v.maxStep ? `${v.maxStep}/${demo.tourSteps}` : "—"}
+                      <td style={{ padding: "10px 8px 10px 0", textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: v.completed ? "var(--success-text)" : "var(--ink)" }}>
+                        {v.completed ? "✓ done" : v.maxStep ? `${v.maxStep}/${demo.tourSteps}` : "-"}
                       </td>
                       <td style={{ padding: "10px 8px 10px 0", textAlign: "center" }}>{flag(v.openedBts)}</td>
                       <td style={{ padding: "10px 8px 10px 0", textAlign: "center" }}>{flag(v.hitGate)}</td>
@@ -375,7 +375,7 @@ export default function AdminPage() {
                       <td style={{ padding: "10px 0", textAlign: "right" }}>
                         <span style={{ fontWeight: 800, color: healthColor(p.successPct) }}>{p.successPct}%</span>
                       </td>
-                      <td style={{ padding: "10px 0", textAlign: "right", fontVariantNumeric: "tabular-nums", color: p.fallbacks > 0 ? "#d97706" : "var(--muted)" }}>{p.fallbacks}</td>
+                      <td style={{ padding: "10px 0", textAlign: "right", fontVariantNumeric: "tabular-nums", color: p.fallbacks > 0 ? "var(--warning-text)" : "var(--muted)" }}>{p.fallbacks}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -433,7 +433,7 @@ export default function AdminPage() {
                 </div>
                 {fb && (
                   <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                    <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.avgRating ?? "—"}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>avg ★</span></span>
+                    <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.avgRating ?? "-"}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>avg ★</span></span>
                     <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.total}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>total</span></span>
                     <span><b style={{ fontSize: 20, fontWeight: 800 }}>{fb.thisWeek}</b> <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 700 }}>this week</span></span>
                   </div>

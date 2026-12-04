@@ -24,17 +24,18 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(rateLimit).addPathPatterns("/api/interviews/**");
+        registry.addInterceptor(rateLimit)
+                .addPathPatterns("/api/interviews/**", "/api/resume/**", "/api/documents/**", "/api/study/**", "/api/plans/**");
 
         // Email-sending endpoints: strict, since each hit can fire an email (protects the Brevo quota).
         registry.addInterceptor(new IpRateLimitInterceptor(forgotPerHour,
-                        "Too many email requests — please try again later."))
+                        "Too many email requests: please try again later."))
                 .addPathPatterns("/api/auth/forgot-password", "/api/auth/resend-code");
 
         // Signup / login: lenient enough for shared (campus / mobile-carrier) IPs, strict enough to
         // stop a single source flooding signups (which would drain the email quota) or brute-forcing.
         registry.addInterceptor(new IpRateLimitInterceptor(authPerHour,
-                        "Too many attempts from your network — please try again in a bit."))
+                        "Too many attempts from your network: please try again in a bit."))
                 .addPathPatterns("/api/auth/signup", "/api/auth/login");
 
         // Anonymous demo analytics: a full tour sends ~10 pings, so this is generous for real visitors

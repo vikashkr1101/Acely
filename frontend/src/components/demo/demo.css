@@ -6,7 +6,7 @@
   padding-top: var(--demo-h);
 }
 /* Make room for the fixed banner: the sticky sidebar and the fixed mobile top bar sit below it. */
-.demo-root .sidebar { top: var(--demo-h); height: calc(100vh - var(--demo-h)); }
+.demo-root .sidebar { top: var(--demo-h); height: calc(100vh - var(--demo-h)); height: calc(100dvh - var(--demo-h)); }
 /* Tour targets scroll to just below the banner (and, on phones, below the app's own top bar). */
 .demo-root [data-tour], .demo-root .jr-svg { scroll-margin-top: calc(var(--demo-h) + 24px); }
 
@@ -23,7 +23,7 @@
   flex: none;
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
   padding: 3px 9px; border-radius: 999px;
-  background: var(--grad); color: #fff;
+  background: var(--action-gradient); color: #fff;
 }
 .dm-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.9; }
 .dm-msg b { font-weight: 750; opacity: 1; }
@@ -37,8 +37,8 @@
   opacity: 0.85;
 }
 .dm-btn:hover, .dm-btn:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.1); }
-.dm-btn.cta { opacity: 1; background: var(--grad); color: #fff; padding: 6px 14px; }
-.dm-btn.cta:hover { filter: brightness(1.08); background: var(--grad); }
+.dm-btn.cta { opacity: 1; background: var(--action-gradient); color: #fff; padding: 6px 14px; }
+.dm-btn.cta:hover { filter: brightness(1.08); background: var(--action-gradient); }
 .dm-sep { width: 1px; height: 18px; background: currentColor; opacity: 0.2; margin: 0 6px; }
 .dm-more { position: relative; display: none; }
 .dm-menu {
@@ -69,6 +69,7 @@
   .dm-menu .dm-sm-only { display: inline-flex; }
   .demo-root { --demo-h: 48px; }
   .demo-root .mtop { top: var(--demo-h); }
+  .demo-root .mtab-menu { --mobile-menu-top: calc(var(--demo-h) + 64px); }
   .demo-root [data-tour], .demo-root .jr-svg { scroll-margin-top: calc(var(--demo-h) + 56px + 16px); }
   .dm-bar { padding: 0 10px 0 12px; gap: 8px; }
   .dm-wide { display: none; }
@@ -87,6 +88,8 @@
 .dm-card {
   position: fixed; z-index: 81;
   width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   background: var(--card); color: var(--ink);
   border: 1px solid var(--line); border-radius: 18px;
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
@@ -117,7 +120,7 @@
   background: var(--card); color: var(--ink);
 }
 .dm-pbtn:hover { background: var(--soft); }
-.dm-pbtn.primary { border-color: transparent; background: var(--grad); color: #fff; }
+.dm-pbtn.primary { border-color: transparent; background: var(--action-gradient); color: #fff; }
 .dm-pbtn.primary:hover { filter: brightness(1.07); }
 .dm-inline { margin-top: 10px; }
 
@@ -126,6 +129,7 @@
   .dm-card:not(.center) {
     left: 12px !important; right: 12px; top: auto !important; bottom: 76px;
     width: auto;
+    max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px);
   }
 }
 
@@ -177,8 +181,8 @@
 .bts-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bts-table tr.fail td { background: rgba(244, 63, 94, 0.08); }
 .bts-table tr.rescue td { background: rgba(34, 197, 94, 0.09); }
-.bts-ok { color: var(--ok); font-weight: 800; }
-.bts-bad { color: #e11d48; font-weight: 800; }
+.bts-ok { color: var(--success-text); font-weight: 800; }
+.bts-bad { color: var(--danger-text); font-weight: 800; }
 .bts-err { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
 .bts-table td.res { white-space: nowrap; }
 .bts-table tr.has-note td { border-bottom: 0; padding-bottom: 2px; }

@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Loader } from "@/components/ui/Loader";
 import { api, getToken, type ReportSummary, type InterviewType } from "@/lib/api";
 import { scoreColor } from "@/lib/score";
-import { TYPE_LABEL, TYPE_COLOR } from "@/lib/interview";
+import { TYPE_LABEL, TYPE_COLOR, ORIGIN_LABEL, ORIGIN_COLOR } from "@/lib/interview";
 
 const TYPES: InterviewType[] = ["HR", "TECHNICAL", "BEHAVIORAL", "PROJECT"];
 
@@ -18,7 +18,7 @@ function fmtDate(iso: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-type ModeFilter = "all" | "PRACTICE" | "INTERVIEW" | "CHECKPOINT";
+type ModeFilter = "all" | "PRACTICE" | "INTERVIEW" | "CHECKPOINT" | "STUDY" | "RESUME";
 
 export default function ReportsPage() {
   const router = useRouter();
@@ -67,7 +67,9 @@ export default function ReportsPage() {
   const shown = useMemo(() => {
     let list = reports ?? [];
     if (mode === "CHECKPOINT") list = list.filter((r) => r.checkpoint);
-    else if (mode === "PRACTICE") list = list.filter((r) => !r.checkpoint && r.scoringMode === "PRACTICE");
+    else if (mode === "PRACTICE") list = list.filter((r) => !r.checkpoint && r.scoringMode === "PRACTICE" && !r.origin);
+    else if (mode === "STUDY") list = list.filter((r) => r.origin === "NOTES" || r.origin === "SUBJECT");
+    else if (mode === "RESUME") list = list.filter((r) => r.origin === "RESUME");
     else if (mode === "INTERVIEW") list = list.filter((r) => !r.checkpoint && r.scoringMode === "INTERVIEW");
     if (mode === "PRACTICE" && typeF !== "all") list = list.filter((r) => r.interviewType === typeF);
     return list;
@@ -79,7 +81,7 @@ export default function ReportsPage() {
         <Loader label="Loading your reports…" />
       ) : error ? (
         <div className="rpl">
-          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you finish shows up here — scores, nerves, and where to focus next." />
+          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you finish shows up here, with scores, nerves, and where to focus next." />
           <div className="rpl-empty">
             <div className="em">🔌</div>
             <h3>Couldn&apos;t load your reports</h3>
@@ -88,7 +90,7 @@ export default function ReportsPage() {
         </div>
       ) : (reports ?? []).length === 0 ? (
         <div className="rpl">
-          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you finish shows up here — scores, nerves, and where to focus next." />
+          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you finish shows up here, with scores, nerves, and where to focus next." />
           <div className="rpl-empty">
             <div className="em">📊</div>
             <h3>No reports yet</h3>
@@ -98,7 +100,7 @@ export default function ReportsPage() {
         </div>
       ) : (
         <div className="rpl">
-          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you've taken — tap any one for the full breakdown." />
+          <PageHeader eyebrow="Your history" title="Reports" subtitle="Every mock you've taken. Tap any one for the full breakdown." />
 
           {/* overview */}
           <div className="rpl-stats">
@@ -109,7 +111,7 @@ export default function ReportsPage() {
 
           {/* filters — by mode, then (for practice) by section */}
           <div className="rpl-filter">
-            {([["all", "All"], ["PRACTICE", "Practice"], ["INTERVIEW", "Mock Interview"], ["CHECKPOINT", "Readiness Checks"]] as const).map(([key, label]) => (
+            {([["all", "All"], ["PRACTICE", "Practice"], ["INTERVIEW", "Mock Interview"], ["CHECKPOINT", "Readiness Checks"], ["STUDY", "Study"], ["RESUME", "Resume"]] as const).map(([key, label]) => (
               <button
                 key={key}
                 className={`rpl-chip${mode === key ? " on" : ""}`}
@@ -149,6 +151,8 @@ export default function ReportsPage() {
                     <div className="rpl-meta">
                       {r.checkpoint ? (
                         <span className="mode rpl-readiness">🧭 Readiness Check</span>
+                      ) : r.origin ? (
+                        <span className="mode" style={{ color: ORIGIN_COLOR[r.origin] }}>{ORIGIN_LABEL[r.origin]}</span>
                       ) : (
                         <span className="mode" style={r.interviewType && r.scoringMode !== "INTERVIEW" ? { color: TYPE_COLOR[r.interviewType] } : undefined}>
                           {r.scoringMode === "INTERVIEW" ? "Mock Interview" : r.interviewType ? TYPE_LABEL[r.interviewType] : "Practice"}

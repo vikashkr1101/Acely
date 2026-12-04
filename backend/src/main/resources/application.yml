@@ -43,6 +43,13 @@ spring:
     enabled: true
     baseline-on-migrate: true
 
+  servlet:
+    multipart:
+      # Resume / notes uploads. Small on purpose: files are parsed in memory-constrained free hosting,
+      # and only their TEXT is kept (the file is discarded as soon as it's read).
+      max-file-size: 5MB
+      max-request-size: 6MB
+
 server:
   port: ${PORT:8080}
   error:
@@ -70,9 +77,9 @@ preppal:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
   ai:
     # Default failover order (question generation etc.) — first configured wins, then falls through.
-    failover: ${AI_FAILOVER:ZHIPU,GEMINI,GROQ}
-    # Scoring uses Gemini first (more consistent technical judging); Zhipu/Groq behind it.
-    failover-score: ${AI_FAILOVER_SCORE:GEMINI,ZHIPU,GROQ}
+    failover: ${AI_FAILOVER:GROQ,GEMINI,ZHIPU}
+    # Scoring uses Gemini first (one main scorer keeps scores consistent); Groq, then Zhipu, behind it.
+    failover-score: ${AI_FAILOVER_SCORE:GEMINI,GROQ,ZHIPU}
     # Retries on the SAME provider (exponential backoff 500ms/1s/2s…) on a 429 before failing over. 0 disables.
     retry-429: ${AI_RETRY_429:2}
   zhipu:
@@ -84,10 +91,15 @@ preppal:
     # 2.0 retired Mar 2026 (limit:0); 2.5 series now 404s for newly-created keys (Google locking it to
     # push Gemini 3). Verify the exact name in AI Studio for YOUR key and override via GEMINI_MODEL.
     model: ${GEMINI_MODEL:gemini-3.1-flash-lite}
+    # Embeddings for notes search (Study). Changing the model means re-uploading notes: vectors from
+    # different models can't be compared. Stored at 768 dimensions (see V19 + EmbeddingClient).
+    embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
     base-url: https://generativelanguage.googleapis.com/v1beta
   groq:
     api-key: ${GROQ_API_KEY:}
-    model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+    model: ${GROQ_MODEL:openai/gpt-oss-120b}
+    # Tried in order when the main model is rate-limited. Groq's free plan limits each model separately.
+    fallback-models: ${GROQ_FALLBACK_MODELS:openai/gpt-oss-20b,qwen/qwen3.8-27b}
     base-url: https://api.groq.com/openai/v1
   interview:
     # Max adaptive follow-up questions generated per mock (0 disables). Grounded in the candidate's answer.

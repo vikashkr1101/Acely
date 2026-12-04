@@ -4,6 +4,7 @@
 export type Band = "g" | "a" | "r";
 
 export const BAND_HEX = { g: "#16a34a", a: "#d97706", r: "#dc2626" } as const;
+const BAND_TEXT = { g: "var(--success-text)", a: "var(--warning-text)", r: "var(--danger-text)" } as const;
 
 export function scoreBand(v: number | null | undefined): Band {
   if (v == null) return "a";
@@ -12,9 +13,9 @@ export function scoreBand(v: number | null | undefined): Band {
   return "r";
 }
 
-/** Hex for a score; faint grey when there's no score yet. */
+/** Theme-aware color for a visible score; muted when there's no score yet. */
 export function scoreColor(v: number | null | undefined): string {
-  return v == null ? "var(--faint)" : BAND_HEX[scoreBand(v)];
+  return v == null ? "var(--muted)" : BAND_TEXT[scoreBand(v)];
 }
 
 /**

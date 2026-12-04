@@ -22,7 +22,7 @@ export function AuthShell({ title, subtitle, altText, altHref, altLabel, childre
     <main className="auth-wrap">
       <Link href="/" className="auth-home">← Home</Link>
       <div className={`auth-card${centered ? " auth-centered" : ""}`}>
-        <Link href="/" className="auth-brand" aria-label="Acely — home">
+        <Link href="/" className="auth-brand" aria-label="Acely home">
           <BrandLockup />
         </Link>
         <h1 className="auth-title">{title}</h1>

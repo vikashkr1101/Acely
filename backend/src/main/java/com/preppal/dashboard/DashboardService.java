@@ -38,7 +38,11 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardDto forUser(User user) {
         // Newest-first from the repo; keep a chronological copy for trends.
-        List<InterviewSession> newestFirst = sessions.findByUserIdOrderByCreatedAtDesc(user.getId());
+        List<InterviewSession> everything = sessions.findByUserIdOrderByCreatedAtDesc(user.getId());
+        // "Mocks" are interview rounds: Practice, Mock Interview and Readiness Check. Study and Resume
+        // rounds are a different kind of work with their own progress maps, so they are left out of the
+        // mock count, the average score, the trend, the skills and the recent list.
+        List<InterviewSession> newestFirst = everything.stream().filter(x -> x.getOrigin() == null).toList();
         List<InterviewSession> chrono = new ArrayList<>(newestFirst);
         Collections.reverse(chrono);
 
@@ -91,7 +95,7 @@ public class DashboardService {
                 user.getPrimaryTrack() == null ? null : user.getPrimaryTrack().label(),
                 newestFirst.size(),
                 avgScore,
-                streak(newestFirst),
+                streak(everything),   // any round keeps a streak going
                 scoreTrend,
                 skills,
                 journey,
@@ -135,7 +139,8 @@ public class DashboardService {
         // group chronologically so each type's score trend stays in order
         Map<InterviewType, List<InterviewSession>> grouped = new LinkedHashMap<>();
         for (InterviewSession s : chrono) {
-            if (s.getInterviewType() == null) continue;
+            // Interview sections only — notes (Study) sessions have their own progress view.
+            if (s.getInterviewType() == null || !s.getInterviewType().isInterviewSection()) continue;
             grouped.computeIfAbsent(s.getInterviewType(), k -> new ArrayList<>()).add(s);
         }
 

@@ -8,11 +8,15 @@ export const DEMO_PREFIX = "/demo";
 export const DEMO_RETRY_REPORT_ID = "922990ab-7c6f-41a1-894c-995ceedb6251";
 /** In that report: the question answered at 58, then retried to 91. */
 export const DEMO_RETRY_QUESTION_ID = "2d128d33-7151-4fe0-95d6-dc7438365fcf";
+/** The exam paper taken on the demo's uploaded notes (marks out of 24). */
+export const DEMO_NOTES_REPORT_ID = "80e2c27f-55b0-4cb7-b060-181f4b7f7942";
+/** The round that asked about the lines of the demo resume. */
+export const DEMO_RESUME_REPORT_ID = "6453ae53-3a98-4298-b63c-d60b1fb3cb17";
 /** The Readiness Check whose scoring hit a real provider failover (shown in "Behind the scenes"). */
 export const DEMO_FAILOVER_REPORT_ID = "4bc62966-2018-46ec-98a8-bfea9a96d337";
 
 /** App routes that the demo mirrors read-only (prefixed with /demo). */
-const DEMO_ROUTES = ["/dashboard", "/journey", "/reports", "/prep"];
+const DEMO_ROUTES = ["/dashboard", "/journey", "/reports", "/prep", "/study", "/resume", "/upcoming", "/mock/new", "/mock/interview"];
 /** Public pages a demo visitor may leave to (Home / Log in / Sign up / About). */
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/about", "/forgot-password"];
 

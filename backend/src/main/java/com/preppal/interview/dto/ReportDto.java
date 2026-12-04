@@ -32,5 +32,7 @@ public record ReportDto(
         List<String> focus,
         List<String> patterns,
         List<RecommendationDto> recommendations,
-        List<QuestionDto> questions) {
+        List<QuestionDto> questions,
+        String origin,          // null | RESUME | NOTES
+        UUID documentId) {
 }

@@ -68,9 +68,9 @@ public class MailService {
     public void sendVerificationCode(String toEmail, String code) {
         send(toEmail,
                 "Your Acely verification code: " + code,
-                ("Hi,\n\nWelcome to Acely! Enter this code to verify your email and start practising — "
+                ("Hi,\n\nWelcome to Acely! Enter this code to verify your email and start practising: "
                         + "it expires in %d minutes:\n\n    %s\n\n"
-                        + "If you didn't create an Acely account, you can safely ignore this email.\n\n— Acely")
+                        + "If you didn't create an Acely account, you can safely ignore this email.\n\nAcely")
                         .formatted(verifyTtlMinutes, code),
                 "verification code for " + toEmail + " → " + code);
     }
@@ -80,9 +80,9 @@ public class MailService {
         String link = appBaseUrl + "/reset-password?token=" + rawToken;
         send(toEmail,
                 "Reset your Acely password",
-                ("Hi,\n\nWe got a request to reset your Acely password. Click the link below to set a new one — "
+                ("Hi,\n\nWe got a request to reset your Acely password. Click the link below to set a new one: "
                         + "it expires in %d minutes and can be used once:\n\n%s\n\n"
-                        + "If you didn't ask for this, you can safely ignore this email — your password won't change.\n\n— Acely")
+                        + "If you didn't ask for this, you can safely ignore this email: your password won't change.\n\nAcely")
                         .formatted(resetTtlMinutes, link),
                 "password-reset link for " + toEmail + " → " + link);
     }

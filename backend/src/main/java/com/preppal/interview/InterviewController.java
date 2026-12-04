@@ -16,10 +16,11 @@ import java.util.UUID;
 public class InterviewController {
 
     private final InterviewService interviews;
+    private final com.preppal.common.UserLocks locks;
 
     @PostMapping
     public InterviewDto create(@AuthenticationPrincipal User user, @Valid @RequestBody CreateInterviewRequest req) {
-        return interviews.create(user, req);
+        return locks.run(user.getId(), () -> interviews.create(user, req));
     }
 
     @GetMapping
@@ -35,13 +36,23 @@ public class InterviewController {
     @PostMapping("/{id}/answer")
     public AnswerFeedbackDto answer(@AuthenticationPrincipal User user, @PathVariable UUID id,
                                     @Valid @RequestBody AnswerRequest req) {
-        return interviews.answer(user, req);
+        return locks.run(user.getId(), () -> interviews.answer(user, req));
     }
 
     @PostMapping("/{id}/retry")
     public AnswerFeedbackDto retry(@AuthenticationPrincipal User user, @PathVariable UUID id,
                                    @Valid @RequestBody AnswerRequest req) {
         return interviews.retry(user, req);
+    }
+
+    public record RescoreRequest(@jakarta.validation.constraints.NotNull UUID questionId) {
+    }
+
+    /** Score an answer that was saved while no AI provider could score it. Safe to repeat. */
+    @PostMapping("/{id}/rescore")
+    public AnswerFeedbackDto rescore(@AuthenticationPrincipal User user, @PathVariable UUID id,
+                                     @Valid @RequestBody RescoreRequest req) {
+        return locks.run(user.getId(), () -> interviews.rescore(user, id, req.questionId()));
     }
 
     @PostMapping("/{id}/nerves")

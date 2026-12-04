@@ -15,7 +15,7 @@ public enum CompanyType {
     public String guidance() {
         return switch (this) {
             case PRODUCT -> "Style the questions like a PRODUCT company (Google / Amazon / Flipkart): "
-                    + "problem-solving depth, reasoning and trade-offs, and how the candidate thinks — not rote facts.";
+                    + "problem-solving depth, reasoning and trade-offs, and how the candidate thinks, not rote facts.";
             case SERVICE -> "Style the questions like an IT-SERVICES company (TCS / Infosys / Wipro): "
                     + "solid fundamentals (OOP, DBMS, SQL), clear communication, and process awareness.";
             case STARTUP -> "Style the questions like a STARTUP (Swiggy / Razorpay / Zomato): "

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, type Report, type InterviewType, type ExperienceLevel } from "@/lib/api";
-import { scoreBand as band, BAND_HEX, verdictLabel } from "@/lib/score";
-import { TYPE_LABEL } from "@/lib/interview";
+import { api, type Report, type ExperienceLevel } from "@/lib/api";
+import { scoreBand as band, BAND_HEX, scoreColor, verdictLabel } from "@/lib/score";
+import { TYPE_LABEL, ORIGIN_LABEL } from "@/lib/interview";
 import { isDemoBlocked } from "@/lib/demo";
 
 const LEVEL_LABEL: Record<ExperienceLevel, string> = {
@@ -27,11 +27,19 @@ function fmtDate(iso: string) {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 function standingHeadline(v: number | null) {
-  if (v == null || v === 0) return "You've made a start — that's the hardest step.";
-  if (v >= 85) return "You're interview-ready — go and get it.";
-  if (v >= 70) return "You're close — a little more depth and you're there.";
+  if (v == null || v === 0) return "You've made a start. That's the hardest step.";
+  if (v >= 85) return "You're interview-ready. Go and get it.";
+  if (v >= 70) return "You're close. A little more depth and you're there.";
   if (v >= 50) return "A solid base to build on.";
   return "Early days. Your weak spots below are exactly where to start.";
+}
+
+function studyHeadline(v: number | null) {
+  if (v == null || v === 0) return "A start. The feedback below shows what to revise.";
+  if (v >= 85) return "You know this well.";
+  if (v >= 70) return "Mostly there, with a few gaps to close.";
+  if (v >= 50) return "You have the basics. Now fill in the gaps.";
+  return "This needs revision. Start with the feedback below.";
 }
 
 const CalendarIcon = () => (
@@ -45,8 +53,34 @@ const DownloadIcon = () => (
   </svg>
 );
 
-export function ReportView({ report, userName = "" }: { report: Report; userName?: string }) {
+export function ReportView({ report, userName = "", onReload }: { report: Report; userName?: string; onReload?: () => Promise<unknown> }) {
   const router = useRouter();
+  // "Retry scoring": score the answers that were saved while the AI was unavailable, then reload.
+  const [rescoring, setRescoring] = useState(false);
+  const [rescoreNote, setRescoreNote] = useState("");
+  const rescoringRef = useRef(false);
+  async function retryScoring() {
+    if (rescoringRef.current) return;
+    rescoringRef.current = true;
+    setRescoring(true);
+    setRescoreNote("");
+    let left = 0;
+    try {
+      for (const qq of report.questions.filter((x) => x.estimated)) {
+        const fb = await api.rescore(report.id, qq.id);
+        if (fb.estimated) left++;
+      }
+      await onReload?.();
+      if (left > 0) setRescoreNote(`Our AI is still busy: ${left} answer${left === 1 ? " is" : "s are"} not scored yet. Your answers are safe. Try again in a few minutes.`);
+    } catch (e) {
+      if (!isDemoBlocked(e)) setRescoreNote(e instanceof Error ? e.message : "Couldn't retry just now. Please try again.");
+    } finally {
+      rescoringRef.current = false;
+      setRescoring(false);
+    }
+  }
+  const originHome = report.origin === "PLAN" ? "/upcoming" : report.origin === "RESUME" ? "/resume" : "/study";
+  const [ratingFailed, setRatingFailed] = useState(false);
   const [afterDone, setAfterDone] = useState(false);
   const [nerveVal, setNerveVal] = useState(5);
   const [busy, setBusy] = useState(false);
@@ -57,6 +91,9 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
 
   // "Retry this mock" = same role/type/level/difficulty, fresh questions (skips setup).
   async function handleRetryMock() {
+    // Resume / Study rounds are set up on their own tabs (which lines, which portion, how many marks).
+    if (report.origin || report.interviewType === "KNOWLEDGE") return router.push(originHome);
+    const sectionType = report.interviewType ?? undefined;
     setRetrying(true);
     try {
       const seed = report.questions.filter((q) => !q.followUp).length || report.questions.length;
@@ -64,21 +101,28 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
         role: report.role,
         jd: "",
         count: Math.min(6, Math.max(1, seed)),
-        interviewType: report.interviewType ?? undefined,
+        interviewType: sectionType,
         experienceLevel: report.experienceLevel ?? undefined,
         difficulty: report.difficulty ?? undefined,
         scoringMode: report.scoringMode ?? undefined,
         checkpoint: report.checkpoint || undefined,
+        // The round asked about the resume if any of its questions is tied to a resume line.
+        useResume: report.questions.some((q) => q.source?.kind === "RESUME") || undefined,
       });
       router.push(`/mock/${mock.id}`);
     } catch (e) {
       setRetrying(false);
       if (isDemoBlocked(e)) return; // demo: the sign-up prompt is already showing
-      setToast(e instanceof Error ? e.message : "Couldn't start — please try again.");
+      setToast(e instanceof Error ? e.message : "Couldn't start. Please try again.");
       setTimeout(() => setToast(null), 3200);
     }
   }
   const newMockHref = report.scoringMode === "INTERVIEW" ? "/mock/interview" : "/mock/new";
+  // Exam-style round: every question carries marks, so the paper has a total.
+  const marked = report.questions.filter((q) => q.marks != null);
+  const paperTotal = marked.reduce((sum, q) => sum + (q.marks as number), 0);
+  const paperScored = marked.reduce((sum, q) => sum + (q.marksAwarded ?? 0), 0);
+  const fmtMarks = (v: number | null | undefined) => (v == null ? "-" : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
   // A recommendation's button: re-take this mock, start a Readiness Check, or spin up a focused
   // practice mock of the recommended section (same role/level, fresh questions).
@@ -101,7 +145,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
     } catch (e) {
       setStarting(false);
       if (isDemoBlocked(e)) return; // demo: the sign-up prompt is already showing
-      setToast(e instanceof Error ? e.message : "Couldn't start — please try again.");
+      setToast(e instanceof Error ? e.message : "Couldn't start. Please try again.");
       setTimeout(() => setToast(null), 3200);
     }
   }
@@ -125,8 +169,16 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
   const strongest = sortedDesc[0];
   const weakest = sortedDesc[sortedDesc.length - 1];
 
+  // One area only (or all equal): there is no "strongest vs weakest" to compare, so don't invent one.
+  const oneArea = bars.length < 2 || strongest.value === weakest.value;
   const standingParagraph = hasSubs
-    ? `Your ${strongest.label.toLowerCase()} is a real strength. Tighten up ${weakest.label.toLowerCase()} and you'll move toward interview-ready.`
+    ? (report.origin === "NOTES" || report.origin === "SUBJECT")
+      ? oneArea
+        ? "Go through the weak spots below, then try these questions again."
+        : `Your ${strongest.label.toLowerCase()} is the strongest part. Work on ${weakest.label.toLowerCase()} and this topic will hold up when you're asked about it.`
+      : oneArea
+        ? "Start with the weak spots below, then try this round again."
+        : `Your ${strongest.label.toLowerCase()} is ${strongest.value >= 60 ? "a real strength" : "your strongest area so far"}. Tighten up ${weakest.label.toLowerCase()} and you'll move toward interview-ready.`
     : "Answer a few questions and we'll break down your communication, technical depth, clarity and relevance right here.";
 
   // Prefer the AI's grounded strengths/focus; fall back to derived when absent (legacy sessions).
@@ -135,7 +187,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
     : [];
   const strengthList = report.strengths?.length
     ? report.strengths
-    : derivedStrengths.length ? derivedStrengths : ["You showed up and practised — that's the hardest part"];
+    : derivedStrengths.length ? derivedStrengths : ["You showed up and practised. That's the hardest part"];
   const focusList = report.focus?.length
     ? report.focus
     : [
@@ -144,7 +196,9 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
         "Retry this mock to lock in the improvement",
       ];
 
-  const showAfter = report.nervesAfter == null && !afterDone;
+  const isStudy = report.origin === "NOTES" || report.origin === "SUBJECT";
+  // The nerves check-in is about interviews; a study round never asked for the "before" reading.
+  const showAfter = report.nervesAfter == null && !afterDone && !isStudy;
   const nerveDrop =
     report.nervesBefore != null && report.nervesAfter != null ? report.nervesBefore - report.nervesAfter : null;
 
@@ -155,7 +209,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       await downloadReportPdf(report, userName);
       setToast("Report downloaded 🎉");
     } catch {
-      setToast("Couldn't create the PDF — please try again.");
+      setToast("Couldn't create the PDF. Please try again.");
     } finally {
       setDownloading(false);
       setTimeout(() => setToast(null), 3200);
@@ -169,13 +223,14 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       {showAfter && (
         <div className="rpv-after">
           <h4>You did it! How do you feel now? 😌</h4>
-          <p>This tracks how your nerves changed — you&apos;ll watch them shrink over time.</p>
+          <p>This tracks how your nerves change, so you can watch them shrink over time.</p>
           <div className="rpv-after-face">{faceFor(nerveVal)}</div>
           <input type="range" min={1} max={10} value={nerveVal} onChange={(e) => setNerveVal(Number(e.target.value))} />
           <div>
+            {ratingFailed && <p role="alert">Your rating was not saved. Try again or <button onClick={() => setAfterDone(true)}>continue to report</button>.</p>}
             <button className="rpv-btn primary" disabled={busy} onClick={async () => {
               setBusy(true);
-              try { await api.nerves(report.id, "AFTER", nerveVal); } catch { /* non-blocking */ }
+              try { await api.nerves(report.id, "AFTER", nerveVal); } catch { setRatingFailed(true); setBusy(false); return; }
               setBusy(false);
               setAfterDone(true);
             }}>{busy ? "Saving…" : "Save & see report"}</button>
@@ -185,7 +240,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
 
       {/* header */}
       <div className="rpv-top">
-        <span className="rpv-eyebrow">{report.checkpoint ? "🧭 Readiness Check — where you stand" : "Mock Interview Report"}</span>
+        <span className="rpv-eyebrow">{report.checkpoint ? "🧭 Readiness Check · where you stand" : report.origin === "PLAN" ? "Upcoming Interview · step report" : report.origin === "RESUME" ? "Resume Questions Report" : report.origin ? "Study Report" : "Mock Interview Report"}</span>
         {/* PDF download hidden for launch until the PDF template is polished. Flip false -> true to restore. */}
         {false && (
           <button className="rpv-dl" onClick={handleDownload} disabled={downloading}>
@@ -193,16 +248,19 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
           </button>
         )}
       </div>
-      <h1 className="rpv-title">{report.checkpoint ? (report.track ? `${report.track} Readiness Assessment` : "Here’s where you stand") : "Here’s how your practice went"}</h1>
+      <h1 className="rpv-title">{report.checkpoint ? (report.track ? `${report.track} Readiness Assessment` : "Here’s where you stand") : report.origin === "PLAN" ? "Here’s how this step went" : report.origin === "RESUME" ? "Here’s how well you explained your resume" : marked.length > 0 ? "Here’s how your paper went" : report.origin ? "Here’s what you know, and what to revise" : "Here’s how your practice went"}</h1>
       <div className="rpv-meta">
         <span className="rpv-chip role">{report.role}</span>
-        {report.interviewType && <span className="rpv-chip">{TYPE_LABEL[report.interviewType]}</span>}
+        {report.origin
+          ? <span className="rpv-chip">{ORIGIN_LABEL[report.origin]}</span>
+          : report.interviewType && <span className="rpv-chip">{TYPE_LABEL[report.interviewType]}</span>}
+        {marked.length > 0 && <span className="rpv-chip hard">📝 {fmtMarks(paperScored)} / {paperTotal} marks</span>}
         {report.experienceLevel && <span className="rpv-chip">{LEVEL_LABEL[report.experienceLevel]}</span>}
         {report.checkpoint
           ? <span className="rpv-chip">📏 Benchmark</span>
           : report.difficulty === "HARD" && <span className="rpv-chip hard">🔥 Hard</span>}
         {report.checkpoint && report.stack && <span className="rpv-chip">{report.stack}</span>}
-        {report.scoringMode && !report.checkpoint && (
+        {report.scoringMode && !report.checkpoint && !report.origin && (
           <span className={`rpv-chip mode ${report.scoringMode === "INTERVIEW" ? "iv" : "pr"}`}>
             {report.scoringMode === "INTERVIEW" ? "Mock Interview" : "Practice"}
           </span>
@@ -215,7 +273,8 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
 
       {report.estimated && (
         <div className="rpv-estimated">
-          ⚠️ <span>Some answers were scored <b>offline</b> (our AI was briefly unavailable), so this is an <b>estimate</b> — it doesn&apos;t count toward your readiness. <button className="rpv-est-link" onClick={handleRetryMock} disabled={retrying}>{retrying ? "Starting…" : "Retake for an accurate read →"}</button></span>
+          ⚠️ <span>Some answers are <b>saved but not scored</b> (our AI was briefly unavailable), so this result is incomplete and doesn&apos;t count toward your readiness yet. <button className="rpv-est-link" onClick={retryScoring} disabled={rescoring}>{rescoring ? "Scoring your saved answers…" : "Retry scoring →"}</button>
+            {rescoreNote && <span role="status" style={{ display: "block", marginTop: 6 }}>{rescoreNote}</span>}</span>
         </div>
       )}
 
@@ -223,13 +282,13 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       <div className="rpv-hero">
         <div className="rpv-gauge-wrap">
           <div className="rpv-gauge" style={{ ["--v" as string]: report.overallScore ?? 0, ["--c" as string]: BAND_HEX[band(report.overallScore)] }}>
-            <div className="val"><div className="num">{report.overallScore ?? "—"}</div><div className="den">out of 100</div></div>
+            <div className="val"><div className="num">{report.overallScore ?? "-"}</div><div className="den">out of 100</div></div>
           </div>
-          <span className={`rpv-verdict ${band(report.overallScore)}`}>{verdictLabel(report.overallScore)}</span>
+          {!isStudy && <span className={`rpv-verdict ${band(report.overallScore)}`}>{verdictLabel(report.overallScore)}</span>}
         </div>
         <div className="rpv-hero-copy">
           <div className="k">Where you stand</div>
-          <h2>{standingHeadline(report.overallScore)}</h2>
+          <h2>{isStudy ? studyHeadline(report.overallScore) : standingHeadline(report.overallScore)}</h2>
           <p>{standingParagraph}</p>
           {hasSubs && (
             <div className="rpv-bars">
@@ -237,7 +296,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
                 <div className="rpv-bar" key={c.label}>
                   <span className="bl">{c.label}</span>
                   <span className="bt"><span className="bf" style={{ width: `${c.value}%`, background: BAND_HEX[band(c.value)] }} /></span>
-                  <span className="bn" style={{ color: BAND_HEX[band(c.value)] }}>{c.value}</span>
+                  <span className="bn" style={{ color: scoreColor(c.value) }}>{c.value}</span>
                 </div>
               ))}
             </div>
@@ -249,7 +308,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       {report.nervesBefore != null && report.nervesAfter != null && (
         <div className={`rpv-nerves ${nerveDrop != null && nerveDrop > 0 ? "" : "flat"}`}>
           <div className="faces">{faceFor(report.nervesBefore)} <span className="arrow">→</span> {faceFor(report.nervesAfter)}</div>
-          <div className="txt">You walked in at <b>{report.nervesBefore}/10 nervous</b> and finished at <b>{report.nervesAfter}/10</b>. {nerveDrop != null && nerveDrop > 0 ? "You settled yourself down — that's a skill interviewers feel." : "Steady nerves — keep breathing through it."}</div>
+          <div className="txt">You walked in at <b>{report.nervesBefore}/10 nervous</b> and finished at <b>{report.nervesAfter}/10</b>. {nerveDrop != null && nerveDrop > 0 ? "You settled yourself down. That's a skill interviewers feel." : nerveDrop != null && nerveDrop < 0 ? "Your nerves went up during this round. That happens on tough questions, and it eases with practice." : "Your nerves held steady. Keep breathing through it."}</div>
           {nerveDrop != null && nerveDrop > 0 && <span className="delta">Calmer by {nerveDrop}</span>}
         </div>
       )}
@@ -284,7 +343,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       {report.patterns?.length > 0 && (
         <div className="rpv-patterns">
           <div className="ch"><span className="ic">🔍</span> Patterns we noticed</div>
-          <p className="sub">The kind of thing a human interviewer would notice — across your answers, not just per question.</p>
+          <p className="sub">The kind of thing a human interviewer would notice across your answers, not just per question.</p>
           <div className="plist">
             {report.patterns.map((p, i) => (
               <div className="p" key={i}><span className="k">•</span><span>{p}</span></div>
@@ -296,8 +355,8 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
       {/* before your next interview — ranked, session-earned recommendations (the coach ending) */}
       {report.recommendations?.length > 0 && (
         <div className="rpv-recs">
-          <div className="ch"><span className="ic">👉</span> Before your next interview</div>
-          <p className="sub">Grounded in this session — start with the first one.</p>
+          <div className="ch"><span className="ic">👉</span> {isStudy ? "What to do next" : "Before your next interview"}</div>
+          <p className="sub">Based on this session. Start with the first one.</p>
           <div className="rlist">
             {report.recommendations.map((r, i) => (
               <div className={`rpv-rec${i === 0 ? " primary" : ""}`} key={i}>
@@ -334,7 +393,7 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
             const first = retried ? atts[0] : null;
             const last = retried ? atts[atts.length - 1] : null;
             const delta = first?.score != null && last?.score != null ? last.score - first.score : null;
-            const hasBreakdown = !!qq.answer || dims.length > 0 || retried || !!qq.modelAnswer;
+            const hasBreakdown = !!qq.answer || dims.length > 0 || retried || !!qq.modelAnswer || !!qq.source;
             return (
               <div className="rpv-q" key={qq.id} data-qid={qq.id}>
                 <div className="q-head">
@@ -342,17 +401,18 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
                   <div className="q-main">
                     <div className="q-text">
                       {report.interviewType === null && qq.questionType && <span className="q-section">{TYPE_LABEL[qq.questionType]}</span>}
+                      {qq.marks != null && <span className="q-section">{qq.marks} marks</span>}
                       {qq.followUp && <span className="q-follow">↳ Follow-up</span>}{qq.text}
                     </div>
                     {qq.feedback && (
                       <div className="q-fb">
-                        <span className={`q-tag ${b === "g" ? "s" : "i"}`}>{b === "g" ? "Strength" : "Improve"}</span>
+                        <span className={`q-tag ${b === "g" && !qq.estimated ? "s" : "i"}`}>{qq.estimated ? "Not checked" : b === "g" ? "Strength" : "Improve"}</span>
                         {qq.feedback}
                       </div>
                     )}
                   </div>
                   <div className="q-right">
-                    <span className={`q-score ${b}`}>{qq.score ?? "—"}</span>
+                    <span className={`q-score ${qq.estimated ? "a" : b}`}>{qq.marks != null ? `${fmtMarks(qq.marksAwarded)}/${qq.marks}` : qq.estimated ? "-" : qq.score ?? "-"}</span>
                     {weak && (weak.score as number) < 50 && <span className="q-weak">{weak.label} {weak.score}</span>}
                     {retried && delta != null && delta > 0 && <span className="q-retry">▲ +{delta} retried</span>}
                   </div>
@@ -363,6 +423,15 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
                     <summary><span className="caret">▶</span> See breakdown{retried ? " & your retry" : ""}</summary>
                     <div className="q-break-body">
                       {qq.answer && <div className="q-answer">“{qq.answer}”</div>}
+
+                      {qq.source && (
+                        <div className="q-answer" style={{ fontStyle: "normal" }}>
+                          <b style={{ display: "block", fontSize: 12, marginBottom: 4 }}>
+                            {qq.source.kind === "NOTES" ? "📄 From your notes:" : "📌 From your resume:"} {qq.source.label}
+                          </b>
+                          {qq.source.excerpt}
+                        </div>
+                      )}
 
                       {dims.length > 0 && (
                         <div className="q-dims" data-tour="evidence">
@@ -384,11 +453,11 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
                       {retried && first && last && (
                         <div className="q-cmp" data-tour="retry">
                           <div className="att first">
-                            <div className="al"><span>First try</span><span className="as">{first.score ?? "—"}</span></div>
+                            <div className="al"><span>First try</span><span className="as">{first.score ?? "-"}</span></div>
                             <p>{first.transcript}</p>
                           </div>
                           <div className="att better">
-                            <div className="al"><span>Improved</span><span className="as">{last.score ?? "—"}</span></div>
+                            <div className="al"><span>Improved</span><span className="as">{last.score ?? "-"}</span></div>
                             <p>{last.transcript}</p>
                           </div>
                         </div>
@@ -423,9 +492,9 @@ export function ReportView({ report, userName = "" }: { report: Report; userName
 
       <div className="rpv-actions">
         <button className="rpv-btn primary" onClick={handleRetryMock} disabled={retrying}>
-          {retrying ? "Starting…" : report.checkpoint ? "🧭 New readiness check" : "🔁 Retry this mock"}
+          {retrying ? "Starting…" : report.checkpoint ? "🧭 New readiness check" : report.origin === "PLAN" ? "📅 Back to my plan" : report.origin === "RESUME" ? "📄 Back to my resume" : report.origin ? "📚 Another round in Study" : "🔁 Retry this mock"}
         </button>
-        <Link href={report.checkpoint ? "/mock/checkpoint" : newMockHref} className="rpv-btn ghost">＋ New mock</Link>
+        {!report.origin && <Link href={report.checkpoint ? "/mock/checkpoint" : newMockHref} className="rpv-btn ghost">＋ New mock</Link>}
         <Link href="/reports" className="rpv-btn ghost">Reports</Link>
       </div>
 

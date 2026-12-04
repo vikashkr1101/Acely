@@ -1,0 +1,34 @@
+/* ── Phone navigation: a menu that hangs from the button at the top right ── */
+/* One pill: [icon  tab name  ☰]. It shows the tab that is open and opens the menu. */
+.pill { position: relative; z-index: 2; margin-left: auto; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 13px; font-family: inherit; font-size: 13.5px; font-weight: 800; color: var(--brandink); background: var(--soft); border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line)); border-radius: 999px; cursor: pointer; }
+:root[data-theme="dark"] .pill { color: #e79af0; }
+.pillIcon { flex: none; font-size: 16px; }
+.pillName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pillBurger { flex: none; font-size: 19px; margin-left: 6px; color: var(--ink); }
+/* a long name gets smaller type, not a wider pill */
+.pill.long { font-size: 12px; gap: 7px; }
+.pill.long .pillIcon { font-size: 14.5px; }
+/* Open: the pill squares off underneath and becomes the tab of the panel below it. */
+.pill.open { background: var(--card); color: var(--ink); border-color: var(--line); border-bottom-color: var(--card); border-radius: 16px 16px 0 0; height: 49px; margin-bottom: -9px; padding-bottom: 9px; }
+:root[data-theme="dark"] .pill.open { color: var(--ink); }
+/* The panel starts at the header's bottom edge, and the open pill reaches down to meet it there. They
+   only share that one line, so a long list scrolling inside the panel never slides under the pill. */
+.sheet { position: absolute; z-index: 1; top: 100%; right: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100vh - 64px - var(--demo-h, 0px)); max-height: calc(100dvh - 64px - var(--demo-h, 0px)); overflow-y: auto; overscroll-behavior-y: contain; background: var(--card); border: 1px solid var(--line); border-radius: 14px 0 14px 14px; padding: 6px; box-shadow: 0 22px 46px -18px rgba(26, 28, 46, 0.35); }
+.group { display: contents; }
+.item { min-height: 44px; }
+.current { color: var(--brandink); font-weight: 800; background: var(--soft); }
+:root[data-theme="dark"] .current { color: #e79af0; }
+.scrim { display: none; }
+
+@media (max-width: 760px) {
+  .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(20, 18, 28, 0.28); }
+  /* no bottom bar any more, so the page keeps only a normal bottom margin */
+  .main:global(.app-main):not(:global(.bleed)) { padding-bottom: 36px; }
+}
+@media (max-width: 760px) {
+  /* a clear gap between the logo and the pill, however long the tab name is */
+  :global(.mtop) { gap: 22px; }
+}
+@media (min-width: 761px) {
+  .pill, .sheet { display: none; }
+}

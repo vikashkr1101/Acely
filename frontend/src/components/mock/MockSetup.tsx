@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { api, type InterviewType, type ExperienceLevel, type Difficulty, type CompanyType, type InterviewTrack } from "@/lib/api";
+import Link from "next/link";
+import { isAiBusy, api, type InterviewType, type ExperienceLevel, type Difficulty, type CompanyType, type InterviewTrack } from "@/lib/api";
+import { AiBusyDialog } from "@/components/ui/AiBusyDialog";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MockGenLoader } from "@/components/mock/MockGenLoader";
@@ -40,7 +42,7 @@ const JD_STARTERS: { label: string; jd: string }[] = [
   { label: "Frontend (React)", jd: "Frontend Developer. Build responsive, accessible user interfaces with React and TypeScript, integrate REST/GraphQL APIs, and ensure performance across devices. Solid HTML/CSS, state management, component design and testing; understanding of web fundamentals, browser rendering and Git-based workflows." },
   { label: "Backend (Java)", jd: "Backend Engineer (Java). Design and build RESTful services with Java and Spring Boot over a relational database (PostgreSQL/MySQL). Strong OOP, data structures, SQL and API design; experience with JPA/Hibernate, testing (JUnit), and secure, scalable service architecture. Good grasp of caching, transactions and system design basics." },
   { label: "Full-Stack (MERN)", jd: "Full-Stack Developer (MERN). Build end-to-end features with React on the front and Node.js/Express + MongoDB on the back. Comfortable with REST APIs, authentication (JWT), state management, and deploying to the cloud. Solid JavaScript/TypeScript fundamentals, Git workflows and an eye for clean, testable code." },
-  { label: "Data Analyst", jd: "Data Analyst. Turn raw data into insight — write SQL queries, build dashboards, clean and analyse datasets, and present findings to stakeholders. Comfortable with SQL, spreadsheets and a BI tool (Power BI/Tableau); basic statistics and Python/pandas a plus; strong communication and attention to detail." },
+  { label: "Data Analyst", jd: "Data Analyst. Write SQL queries, build dashboards, clean and analyse datasets, and present findings to stakeholders. Experience with SQL, spreadsheets and Power BI or Tableau. Familiarity with statistics and Python or pandas is helpful." },
 ];
 
 // Practice = coaching after every answer + inline retry. Interview = full run, scored at the end.
@@ -49,22 +51,22 @@ function copyFor(scoringMode: "PRACTICE" | "INTERVIEW") {
     ? {
         badge: "🎧",
         h1: "Set up your mock interview 🎯",
-        sub: "A full run — you'll answer everything, then get your results together at the end.",
+        sub: "Answer the full set of questions before seeing your results.",
         step1sub: "One clean run, just like the real thing.",
         steps: [
-          "Answer every question in one go — no feedback in between.",
+          "Answer each question in one go.",
           "We score the whole interview at the end, all at once.",
-          "See your report — then retry any answer to improve.",
+          "Review your scores and feedback in the report.",
         ],
         cta: "Start interview →",
       }
     : {
         badge: "🎤",
         h1: "What do you want to practise? 🎯",
-        sub: "Take a breath — this is just practice.",
-        step1sub: "Take a breath — this is just practice.",
+        sub: "Choose what you want to practise.",
+        step1sub: "Choose what you want to practise.",
         steps: [
-          "Answer each question at your own pace — type or speak.",
+          "Type or speak your answer at your own pace.",
           "Get instant, kind coaching after every answer.",
           "Retry any answer on the spot to lock in the improvement.",
         ],
@@ -72,13 +74,13 @@ function copyFor(scoringMode: "PRACTICE" | "INTERVIEW") {
       };
 }
 
-export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIEW" }) {
+export function MockSetup({ scoringMode, initialType }: { scoringMode: "PRACTICE" | "INTERVIEW"; initialType?: InterviewType }) {
   const router = useRouter();
   const c = copyFor(scoringMode);
   const mixed = scoringMode === "INTERVIEW"; // Mock Interview spans all sections — no single-type pick
   const [step, setStep] = useState(1);
   const [role, setRole] = useState("");
-  const [type, setType] = useState<InterviewType>("TECHNICAL");
+  const [type, setType] = useState<InterviewType>(initialType ?? "TECHNICAL");
   const [level, setLevel] = useState<ExperienceLevel>("FRESHER");
   const [jd, setJd] = useState("");
   const [count, setCount] = useState(scoringMode === "INTERVIEW" ? 6 : 4);
@@ -92,6 +94,19 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
   const [tailor, setTailor] = useState<Tailor>("general");
   const [stack, setStack] = useState("");
   const [track, setTrack] = useState<InterviewTrack | null>(null);
+  // "Ask from my resume": offered only once a resume has been uploaded on the Resume tab.
+  const [hasResume, setHasResume] = useState(false);
+  const [useResume, setUseResume] = useState(false);
+
+  const [resumeState, setResumeState] = useState<"loading" | "ready" | "failed" | "skip">("loading");
+  function loadResume() {
+    setResumeState("loading");
+    api.resume().then((r) => { setHasResume(r.present); setResumeState("ready"); }).catch(() => setResumeState("failed"));
+  }
+
+  useEffect(() => {
+    loadResume();
+  }, []);
 
   // Adaptive auto-ramp: once you're scoring well, Hard is the default (you can switch back).
   useEffect(() => {
@@ -118,6 +133,8 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
   // If "My stack" is picked where it doesn't apply (e.g. Behavioral), fall back to general.
   const effTailor: Tailor = tailor === "stack" && !stackAllowed ? "general" : tailor;
   const chips = stackChips(track);
+  // The resume shapes project and technical questions; HR and behavioural ones stay general.
+  const resumeApplies = mixed || type === "TECHNICAL" || type === "PROJECT";
 
   function goNext() {
     if (!role.trim()) {
@@ -128,8 +145,22 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
     setStep(2);
   }
 
-  async function onSubmit(e: FormEvent) {
+  // Set the moment Start is clicked. A state flag only takes effect on the next render, so two clicks
+  // landing in the same instant would both get through and spend two sessions.
+  const startingRef = useRef(false);
+
+  // Every AI provider was busy: ask before starting on ready-made questions.
+  const [aiBusy, setAiBusy] = useState(false);
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
+    void submit(false);
+  }
+
+  async function submit(allowStandard: boolean) {
+    if (startingRef.current || (resumeApplies && (resumeState === "loading" || resumeState === "failed"))) return;
+    setAiBusy(false);
+    startingRef.current = true;
     setError("");
     setCreating(true);
     try {
@@ -138,18 +169,22 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
         jd: effTailor === "jd" ? jd : "",
         stack: effTailor === "stack" && stack.trim() ? stack.trim() : undefined,
         count, interviewType: type, experienceLevel: level, difficulty, scoringMode, companyType: company,
+        useResume: hasResume && useResume && resumeApplies ? true : undefined,
+        allowStandard: allowStandard || undefined,
       });
       router.push(`/mock/${mock.id}`);
     } catch (err) {
       const status = (err as { status?: number })?.status;
       const msg = err instanceof Error ? err.message : "";
+      startingRef.current = false;
       setCreating(false);
+      if (isAiBusy(err)) { setAiBusy(true); return; }
       // 400 = bad input (the role guard). Send them back to step 1 to fix the role.
       if (status === 400) {
         setStep(1);
         setError(msg && !/something went wrong/i.test(msg)
           ? msg
-          : `Hmm, “${role.trim()}” doesn't look like a real role — try a job title like “Frontend Developer”.`);
+          : `Enter a job title like “Frontend Developer”.`);
         return;
       }
       setError(msg || "Could not start the mock. Please try again.");
@@ -160,12 +195,22 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
 
   return (
     <AppShell>
+      <AiBusyDialog
+        open={aiBusy}
+        readyMade={hasResume && useResume && resumeApplies
+          ? "about the lines of your own resume"
+          : mixed ? "from a standard interview: HR, technical, behavioral and project"
+          : `that are commonly asked in a ${typeLabel ?? "technical"} round`}
+        onRetry={() => void submit(false)}
+        onReadyMade={() => void submit(true)}
+        onClose={() => setAiBusy(false)}
+      />
       <div className="setup-page">
         <PageHeader
           eyebrow={mixed ? "New mock interview" : "New practice session"}
           title={mixed ? "Mock Interview" : "Practice"}
           subtitle={mixed
-            ? "A full, mixed interview across every section — answered in one go, scored at the end."
+            ? "Answer HR, technical, behavioural and project questions. Scoring happens at the end."
             : "Drill one section at a time with instant coaching and retries."}
         />
         <div className="setup2">
@@ -183,7 +228,7 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
               {mixed ? (
                 <div className="field">
                   <span>Interview type</span>
-                  <div className="wiz-mixnote">🎧 <b>Full mixed interview</b> — we&apos;ll cover HR, technical, behavioural and project questions in one sitting, just like the real thing.</div>
+                  <div className="wiz-mixnote">🎧 <b>Full mixed interview</b>. Covers HR, technical, behavioural and project questions in one sitting.</div>
                 </div>
               ) : (
                 <div className="field">
@@ -221,7 +266,7 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
 
               {showTailor ? (
                 <div className="field">
-                  <span>Tailor your questions <em>— pick one</em></span>
+                  <span>Question focus</span>
                   <div className={`tl-seg${stackAllowed ? "" : " two"}`}>
                     <button type="button" className={`tl-opt${effTailor === "general" ? " active" : ""}`} onClick={() => setTailor("general")}>
                       <span className="ic">🎯</span><b>General</b><em>Role fundamentals</em>
@@ -237,7 +282,7 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
                   </div>
 
                   {effTailor === "general" && (
-                    <div className="tl-panel"><p className="tl-note">Broad, role-level fundamentals — no specific stack needed. Good if you don&apos;t have one in mind.</p></div>
+                    <div className="tl-panel"><p className="tl-note">Get questions on the fundamentals for your role.</p></div>
                   )}
                   {effTailor === "stack" && (
                     <div className="tl-panel">
@@ -246,8 +291,8 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
                           <button type="button" key={s} className={`level-pill${stack === s ? " active" : ""}`} onClick={() => setStack(s)}>{s}</button>
                         ))}
                       </div>
-                      <input value={stack} onChange={(e) => setStack(e.target.value)} placeholder="…or type any stack — e.g. Kotlin, Rails, FastAPI, Rust" />
-                      <p className="tl-note">Suggestions adapt to your <b>{trackLabel(track)}</b> track — or type any stack. Defaults to your saved one.</p>
+                      <input value={stack} onChange={(e) => setStack(e.target.value)} placeholder="e.g. Kotlin, Rails, FastAPI or Rust" />
+                      <p className="tl-note">Suggestions adapt to your <b>{trackLabel(track)}</b> track. You can also enter a different stack.</p>
                     </div>
                   )}
                   {effTailor === "jd" && (
@@ -258,19 +303,39 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
                         ))}
                       </div>
                       <textarea rows={3} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste a job description, or tap a starter above…" />
-                      <p className="tl-note">We pull the tech straight from the JD — <b>no need to pick a stack</b>.</p>
+                      <p className="tl-note">Acely uses the technologies listed in the job description.</p>
                     </div>
                   )}
 
                   <div className="wiz-mixnote" style={{ marginTop: 12 }}>
                     {mixed
-                      ? <>💡 Your interview opens with <b>“Tell me about yourself”</b> — an easy warm-up before the real questions.</>
-                      : <>💡 We ease in gently — answer at your own pace, and retry any answer to improve.</>}
+                      ? <>💡 Your interview opens with <b>“Tell me about yourself”</b>.</>
+                      : <>Answer at your own pace. You can retry after seeing your feedback.</>}
                   </div>
                 </div>
               ) : (
                 <div className="field">
-                  <div className="wiz-mixnote">🙂 <b>HR</b> questions are the same for everyone — no stack or JD needed here.</div>
+                  <div className="wiz-mixnote">You can start an <b>HR</b> round without a tech stack or job description.</div>
+                </div>
+              )}
+
+              {resumeApplies && (
+                <div className="field">
+                  <span>Add your resume <em>(optional)</em></span>
+                  {resumeState === "failed" ? <div role="alert">Could not load your resume. <button type="button" className="btn o sm" onClick={loadResume}>Retry</button> <button type="button" className="btn o sm" onClick={() => setResumeState("skip")}>Continue without resume</button></div>
+                : resumeState === "loading" ? <span>Loading your resume…</span>
+                : resumeState === "skip" ? <span>Continuing without a resume.</span> : hasResume ? (
+                    <button type="button" className={`type-opt${useResume ? " active" : ""}`} style={{ width: "100%" }} onClick={() => setUseResume((u) => !u)} aria-pressed={useResume}>
+                      <span className="ic">{useResume ? "✅" : "📄"}</span>
+                      <span><b>Include questions about my resume</b><em>{useResume
+                        ? (effTailor === "jd" ? "On. Get questions about how your experience fits this job."
+                          : effTailor === "stack" ? "On. Get questions about your projects and tech stack."
+                          : "On. Get questions about your projects and skills.")
+                        : "Off. Turn on to include your resume in the round."}</em></span>
+                    </button>
+                  ) : (
+                    <div className="wiz-mixnote">📄 Want questions about <b>your own projects</b>? <Link href="/resume" style={{ fontWeight: 700, textDecoration: "underline" }}>Upload your resume</Link> once and switch it on here.</div>
+                  )}
                 </div>
               )}
 
@@ -293,7 +358,7 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
                     🔥 Hard<em>Deeper probing, stricter grading</em>
                   </button>
                 </div>
-                {autoHard && <div className="wiz-autohard">🔥 You&apos;ve been scoring well — <b>Hard</b> is on by default. Switch back anytime.</div>}
+                {autoHard && <div className="wiz-autohard"><b>Hard</b> is selected based on your recent scores. You can change it here.</div>}
               </div>
 
               <div className="field">
@@ -303,10 +368,10 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
                     <button type="button" className="ct-ibtn" onClick={() => setTipOpen((o) => !o)} aria-label="What does company type do?" aria-expanded={tipOpen}>i</button>
                     <span className={`ct-tip${tipOpen ? " show" : ""}`} role="tooltip">
                       Tunes how questions feel:<br />
-                      <b>🚀 Product</b> — problem-solving &amp; trade-offs.<br />
-                      <b>🏢 Service</b> — fundamentals &amp; communication.<br />
-                      <b>⚡ Startup</b> — practical, hands-on, ownership.<br />
-                      <b>✨ Any</b> — balanced, all-round.
+                      <b>🚀 Product</b> · Problem-solving &amp; trade-offs.<br />
+                      <b>🏢 Service</b> · Fundamentals &amp; communication.<br />
+                      <b>⚡ Startup</b> · Practical work and ownership.<br />
+                      <b>✨ Any</b> · A mix of question types.
                     </span>
                   </span>
                 </span>
@@ -320,7 +385,7 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
               {error && <p className="auth-error" style={{ marginTop: 14 }}>{error}</p>}
               <div className="wiz-actions">
                 <button type="button" className="btn o" onClick={() => setStep(1)}>← Back</button>
-                <button type="submit" className="btn" disabled={!role.trim()} style={{ flex: 1, justifyContent: "center" }}>{c.cta}</button>
+                <button type="submit" className="btn" disabled={!role.trim() || (resumeApplies && (resumeState === "loading" || resumeState === "failed"))} style={{ flex: 1, justifyContent: "center" }}>{c.cta}</button>
               </div>
             </form>
           )}
@@ -332,12 +397,12 @@ export function MockSetup({ scoringMode }: { scoringMode: "PRACTICE" | "INTERVIE
               {c.steps.map((s, i) => <li key={i}><b>{i + 1}</b><span>{s}</span></li>)}
             </ol>
             {step === 2 && (
-              <div className="sa-pick">Your pick: <b>{role || "—"}</b> · {mixed ? "Mixed" : typeLabel} · {levelLabel}{difficulty === "HARD" ? " · Hard" : ""}</div>
+              <div className="sa-pick">Your pick: <b>{role || "-"}</b> · {mixed ? "Mixed" : typeLabel} · {levelLabel}{difficulty === "HARD" ? " · Hard" : ""}</div>
             )}
             {step === 2 && showTailor && (
-              <div className="sa-readi">📏 Your readiness is always benchmarked to your <b>{trackLabel(track)}</b> track — tailoring changes the questions, not your score.</div>
+              <div className="sa-readi">📏 Your readiness is always benchmarked to your <b>{trackLabel(track)}</b> track. Tailoring changes which questions you get.</div>
             )}
-            <div className="sa-note">🔒 No camera, no recording — just you and the questions.</div>
+            <div className="sa-note">No camera or video recording.</div>
           </aside>
         </div>
       </div>

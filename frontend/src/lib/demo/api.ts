@@ -38,7 +38,7 @@ function fixtures(): Fixtures {
   return cache;
 }
 
-export const DEMO_READ_ONLY_MESSAGE = "This is a demo — create a free account to practise for real.";
+export const DEMO_READ_ONLY_MESSAGE = "Create a free account to start your own practice round.";
 
 function demoError(message: string, status: number) {
   const err = new Error(message) as Error & { status?: number; demo?: boolean };
@@ -52,7 +52,11 @@ function demoError(message: string, status: number) {
 function usageNow(f: Fixtures) {
   const now = new Date();
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-  const used = f.reports.filter((r) => new Date(r.createdAt).getTime() >= monthStart).length;
+  // The real rule: every round counts 1, an Upcoming Interview plan counts 2, and the rounds inside a
+  // plan count 0.
+  const inMonth = (iso: string) => new Date(iso).getTime() >= monthStart;
+  const rounds = f.reports.filter((r) => inMonth(r.createdAt) && (r as { origin?: string | null }).origin !== "PLAN").length;
+  const used = rounds + 2 * f.plans.filter((p) => inMonth(p.createdAt)).length;
   return { ...f.usage, used, remaining: Math.max(0, f.usage.limit - used) };
 }
 
@@ -72,6 +76,19 @@ export async function demoRequest<T>(path: string, options: RequestInit = {}): P
   else if (p === "/api/dashboard") body = f.dashboard;
   else if (p === "/api/journey") body = f.journey;
   else if (p === "/api/reports") body = f.reports;
+  else if (p === "/api/resume") body = f.resume;
+  else if (p === "/api/plans") body = f.plans;
+  else if (/^\/api\/plans\/[0-9a-f-]{36}$/.test(p)) {
+    const plan = (f.plan as Record<string, unknown>)[p.slice("/api/plans/".length)];
+    if (!plan) throw demoError("This plan isn't included in the demo.", 404);
+    body = plan;
+  }
+  else if (p === "/api/documents") body = f.documents;
+  else if (/^\/api\/documents\/[0-9a-f-]{36}$/.test(p)) {
+    const doc = (f.document as Record<string, unknown>)[p.slice("/api/documents/".length)];
+    if (!doc) throw demoError("These notes aren't included in the demo.", 404);
+    body = doc;
+  }
   else {
     const m = p.match(/^\/api\/interviews\/([0-9a-f-]{36})\/report$/);
     const report = m ? (f.report as Record<string, unknown>)[m[1]] : undefined;
