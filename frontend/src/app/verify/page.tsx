@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { authHref, safeNext } from "@/lib/authNext";
 import { api, setToken } from "@/lib/api";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { HexOtp } from "@/components/auth/HexOtp";
@@ -23,6 +24,7 @@ const RESEND_COOLDOWN = 45; // seconds before "Resend code" becomes available
 
 function VerifyInner() {
   const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const router = useRouter();
   const email = (params.get("email") ?? "").trim().toLowerCase();
   const [resendMsg, setResendMsg] = useState("");
@@ -46,11 +48,11 @@ function VerifyInner() {
     setResendMsg("");
     try {
       await api.resendCode(email);
-      setResendMsg("A fresh code is on its way — check your inbox.");
+      setResendMsg("Check your inbox for a new code.");
       setCooldown(RESEND_COOLDOWN);
       setSecondsLeft(CODE_TTL); // new code → reset the expiry clock
     } catch (e) {
-      setResendMsg(e instanceof Error ? e.message : "Couldn't resend just now — try again.");
+      setResendMsg(e instanceof Error ? e.message : "Couldn’t send another code. Try again.");
     }
   }
 
@@ -60,7 +62,7 @@ function VerifyInner() {
         title="Verify your email"
         subtitle="We couldn't tell which email to verify."
         altText="Need an account?"
-        altHref="/signup"
+        altHref={authHref("/signup", next)}
         altLabel="Sign up"
         centered
       >
@@ -74,7 +76,7 @@ function VerifyInner() {
       title="Verify your email"
       subtitle={`Enter the 6-digit code we sent to ${maskEmail(email)}.`}
       altText="Wrong email?"
-      altHref="/signup"
+      altHref={authHref("/signup", next)}
       altLabel="Start over"
       centered
     >
@@ -83,7 +85,7 @@ function VerifyInner() {
           const res = await api.verifyEmail(email, code);
           setToken(res.token);
         }}
-        onContinue={() => router.push("/dashboard")}
+        onContinue={() => router.push(next ?? "/dashboard")}
       />
 
       <p className={`verify-timer${secondsLeft <= 0 ? " expired" : ""}`}>

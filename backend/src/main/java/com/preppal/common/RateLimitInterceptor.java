@@ -44,7 +44,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             if (c.count > maxPerMinute) {
                 res.setStatus(429); // Too Many Requests
                 res.setContentType("application/json");
-                res.getWriter().write("{\"message\":\"You're going a bit fast — take a breather and try again in a minute.\"}");
+                res.getWriter().write("{\"message\":\"You're going a bit fast: take a breather and try again in a minute.\"}");
                 return false;
             }
         }

@@ -41,7 +41,7 @@ export default function CheckpointPage() {
 
   async function start() {
     if (!role.trim()) { setError("Enter the role you're aiming for."); return; }
-    if (!track) { setError("Pick your primary interview track — it's what your readiness benchmarks against."); return; }
+    if (!track) { setError("Choose a primary interview track to compare your Readiness Check results over time."); return; }
     setError("");
     setCreating(true);
     try {
@@ -55,7 +55,7 @@ export default function CheckpointPage() {
       setCreating(false);
       setError(msg && !/something went wrong/i.test(msg)
         ? msg
-        : `Hmm, “${role.trim()}” doesn't look like a real role — try a job title like “Frontend Developer”.`);
+        : `Enter a job title like “Frontend Developer”.`);
     }
   }
 
@@ -63,12 +63,12 @@ export default function CheckpointPage() {
 
   return (
     <AppShell>
-      <div className="setup-page">
+      <div className="setup-page checkpoint-setup">
         <div className="setup2">
           <div className="setup-card">
             <div className="cp-eyebrow">🧭 Readiness Check</div>
             <h1 className="wiz-h">Find your starting line.</h1>
-            <p className="wiz-sub">A short, standardized interview across every section — HR, technical, behavioural and project. It&apos;s single-shot and graded at the real-interview bar, so we get an honest read of where you stand and what to practise next.</p>
+            <p className="wiz-sub">Answer HR, technical, behavioural and project questions in one sitting. You get your score and suggested practice after the last question.</p>
 
             <label className="field">
               <span>Role you&apos;re aiming for</span>
@@ -82,13 +82,13 @@ export default function CheckpointPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 10, border: "1px solid var(--line)", borderRadius: 12, padding: "11px 14px", background: "var(--soft)" }}>
                   <b style={{ color: "var(--brandink)" }}>{trackLabel(track)}</b>
                   {stack && <span style={{ color: "var(--muted)", fontSize: 13 }}>· {stack}</span>}
-                  <button type="button" onClick={() => setShowPicker(true)} style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--brand)", fontWeight: 700, fontSize: 12.5, cursor: "pointer", textDecoration: "underline" }}>Change</button>
+                  <button type="button" onClick={() => setShowPicker(true)} style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--brandink)", fontWeight: 700, fontSize: 12.5, cursor: "pointer", textDecoration: "underline" }}>Change</button>
                 </div>
               </div>
             ) : (
               <>
                 <div className="field">
-                  <span>Your primary interview track <em>(benchmarks your readiness — kept consistent)</em></span>
+                  <span>Your primary interview track <em>(used to compare your scores)</em></span>
                   <div className="type-grid">
                     {TRACKS.map((t) => (
                       <button type="button" key={t.key} className={`type-opt${track === t.key ? " active" : ""}`} onClick={() => { setTrack(t.key); setStack(""); }}>
@@ -100,7 +100,7 @@ export default function CheckpointPage() {
                 </div>
                 {track && STACKS[track] && (
                   <div className="field">
-                    <span>Which stack? <em>(personalizes questions — benchmark stays {trackLabel(track)})</em></span>
+                    <span>Which stack? <em>(tailors questions within {trackLabel(track)})</em></span>
                     <div className="level-row">
                       {STACKS[track]!.map((sName) => (
                         <button type="button" key={sName} className={`level-pill${stack === sName ? " active" : ""}`} onClick={() => setStack(sName)}>{sName}</button>
@@ -126,7 +126,7 @@ export default function CheckpointPage() {
               <li><b>2</b><span>Benchmarked to your track, so your score stays comparable over time.</span></li>
               <li><b>3</b><span>It becomes a milestone on your journey to track progress.</span></li>
             </ol>
-            <div className="sa-note">🔒 Private. Practice is where you improve — readiness checks just measure.</div>
+            <div className="sa-note">Your results are not shown to other users.</div>
           </aside>
         </div>
       </div>

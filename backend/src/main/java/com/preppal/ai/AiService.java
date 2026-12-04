@@ -23,7 +23,6 @@ public class AiService {
 
     /** All LlmClient beans (Zhipu, Gemini, Groq); ordered at call time by config. */
     private final List<LlmClient> providers;
-    private final StaticQuestionBank bank;
     private final AiUsageRepository usageRepo;
 
     /** Default failover order (generation, etc.) — overridable via AI_FAILOVER. */
@@ -41,7 +40,9 @@ public class AiService {
 
     /** Configured LLM providers, ordered by the per-operation failover config. */
     private List<LlmClient> clients(AiOperation op) {
-        List<String> order = (op == AiOperation.SCORE_ANSWER) ? scoreOrder : failoverOrder;
+        // Reading a resume is extraction, like scoring: it wants the consistent (and quicker) model first.
+        List<String> order = (op == AiOperation.SCORE_ANSWER || op == AiOperation.PARSE_RESUME)
+                ? scoreOrder : failoverOrder;
         List<LlmClient> ordered = new ArrayList<>();
         for (String name : order) {
             providers.stream()
@@ -55,28 +56,77 @@ public class AiService {
     public List<GeneratedQuestion> generateQuestions(UUID userId, UUID sessionId, String role, String jd, int count,
                                                      com.preppal.interview.InterviewType type,
                                                      com.preppal.interview.ExperienceLevel level,
-                                                     com.preppal.interview.Difficulty difficulty, String contextHint) {
+                                                     com.preppal.interview.Difficulty difficulty, String contextHint,
+                                                     String resumeBlock, Supplier<List<GeneratedQuestion>> readyMade) {
         return withFailover(AiOperation.GENERATE_QUESTIONS, userId, sessionId,
-                c -> c.generateQuestions(role, jd, count, type, level, difficulty, contextHint),
-                () -> bank.forRole(role, count));
+                c -> c.generateQuestions(role, jd, count, type, level, difficulty, contextHint, resumeBlock),
+                readyMade);
     }
 
     /** A full mixed interview (spans sections; each question tagged). trackHint standardizes a checkpoint. */
     public List<GeneratedQuestion> generateMixed(UUID userId, UUID sessionId, String role, String jd, int count,
                                                  com.preppal.interview.ExperienceLevel level,
-                                                 com.preppal.interview.Difficulty difficulty, String trackHint) {
+                                                 com.preppal.interview.Difficulty difficulty, String trackHint,
+                                                 String resumeBlock, Supplier<List<GeneratedQuestion>> readyMade) {
         return withFailover(AiOperation.GENERATE_QUESTIONS, userId, sessionId,
-                c -> c.generateMixed(role, jd, count, level, difficulty, trackHint),
-                () -> bank.mixed(count));
+                c -> c.generateMixed(role, jd, count, level, difficulty, trackHint, resumeBlock),
+                readyMade);
     }
 
     public AnswerScore scoreAnswer(UUID userId, UUID sessionId, String question, String answer,
                                    com.preppal.interview.InterviewType type,
                                    com.preppal.interview.ExperienceLevel level, Rubric rubric,
-                                   com.preppal.interview.Difficulty difficulty) {
+                                   com.preppal.interview.Difficulty difficulty, Grounding grounding) {
         return withFailover(AiOperation.SCORE_ANSWER, userId, sessionId,
-                c -> c.evaluateAnswer(question, answer, type, level, rubric, difficulty),
+                c -> c.evaluateAnswer(question, answer, type, level, rubric, difficulty, grounding),
                 AnswerScore::fallback);
+    }
+
+    /** Read a resume into its claims. If every provider is down the resume is still saved, unmapped. */
+    public ResumeReading readResume(UUID userId, String resumeText) {
+        return withFailover(AiOperation.PARSE_RESUME, userId, null,
+                c -> c.readResume(resumeText),
+                ResumeReading::unavailable);
+    }
+
+    /** Resume Defense questions for the numbered target claims; {@code offline} builds them without AI. */
+    public List<GeneratedQuestion> generateDefense(UUID userId, String role,
+                                                   com.preppal.interview.ExperienceLevel level,
+                                                   String resumeBlock, String targets, int perClaim,
+                                                   Supplier<List<GeneratedQuestion>> offline) {
+        return withFailover(AiOperation.GENERATE_QUESTIONS, userId, null,
+                c -> c.generateDefense(role, level, resumeBlock, targets, perClaim),
+                offline);
+    }
+
+    /** One question per line of the plan, from the user's notes; {@code offline} builds them without AI. */
+    public List<GeneratedQuestion> generateFromPassages(UUID userId, String title,
+                                                        com.preppal.interview.ExperienceLevel level,
+                                                        String material, boolean exam,
+                                                        Supplier<List<GeneratedQuestion>> offline) {
+        return withFailover(AiOperation.GENERATE_QUESTIONS, userId, null,
+                c -> c.generateFromPassages(title, level, material, exam),
+                offline);
+    }
+
+    /** One question per line of the plan, on a subject with no upload; {@code offline} builds them without AI. */
+    public List<GeneratedQuestion> generateConcept(UUID userId, com.preppal.interview.ExperienceLevel level,
+                                                   String request, boolean exam,
+                                                   Supplier<List<GeneratedQuestion>> offline) {
+        return withFailover(AiOperation.GENERATE_QUESTIONS, userId, null,
+                c -> c.generateConcept(level, request, exam),
+                offline);
+    }
+
+    /**
+     * "Interview Tomorrow": the whole brief for one interview in ONE call. {@code readyMade} builds a
+     * basic one without AI, and is passed only when the user was told the AI is busy and chose that.
+     */
+    public InterviewBrief planInterview(UUID userId, String role, String company, String jd,
+                                        String resumeBlock, String history, Supplier<InterviewBrief> readyMade) {
+        return withFailover(AiOperation.GENERATE_QUESTIONS, userId, null,
+                c -> c.planInterview(role, company, jd, resumeBlock, history),
+                readyMade);
     }
 
     /** One grounded follow-up question from the candidate's answer (empty string = none warranted). */
@@ -110,7 +160,7 @@ public class AiService {
             int attempt = 0;
             while (true) {
                 try {
-                    T result = call.run(client);
+                    T result = withinDeadline(client, call);
                     record(client.provider(), op, userId, sessionId, true, priorFailure, t0, null);
                     return result;
                 } catch (com.preppal.common.InvalidInputException e) {
@@ -138,15 +188,43 @@ public class AiService {
                 }
             }
         }
+        // Writing the questions for a new round: ready-made ones are used only when the user has been
+        // told the AI is busy and chose to carry on. Without that, stop here; nothing is created.
+        if (staticFallback == null) throw new AiBusyException();
         long t0 = System.currentTimeMillis();
         T result = staticFallback.get();
         record(AiProvider.STATIC, op, userId, sessionId, true, true, t0, null);
         return result;
     }
 
+    private static final java.util.concurrent.ExecutorService CALLS =
+            java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+
+    /**
+     * Run one provider call under a TOTAL time limit. The HTTP client's own read timeout only limits
+     * the silence between bytes, so a provider that trickles a response (seen on 2026-12-02: a "25 s"
+     * call that ran 42 s) is never cut off by it. Here the call is abandoned at the provider's
+     * deadline, whatever it is doing, and the failover chain moves on.
+     */
+    private static <T> T withinDeadline(LlmClient client, AiCall<T> call) throws Exception {
+        java.util.concurrent.Future<T> running = CALLS.submit(() -> call.run(client));
+        long seconds = client.deadline().toSeconds();
+        try {
+            return running.get(seconds, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            running.cancel(true);
+            throw new IllegalStateException("No answer within " + seconds + " s");
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof Exception cause) throw cause;   // keeps InvalidInputException etc. intact
+            throw e;
+        }
+    }
+
     /** True if the failure is an HTTP 429 (rate limit) anywhere in the cause chain. */
     private static boolean isRateLimited(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
+            // Only a rate limit is retried on the same provider. A 503 ("model overloaded") is NOT: when
+            // tried on 2026-12-02 the retries stalled for 25 s each, tripling the wait before failover.
             if (t instanceof org.springframework.web.client.RestClientResponseException rce
                     && rce.getStatusCode().value() == 429) {
                 return true;
@@ -161,15 +239,22 @@ public class AiService {
 
     private void record(AiProvider provider, AiOperation op, UUID userId, UUID sessionId,
                         boolean success, boolean fellBack, long startedAt, String error) {
-        usageRepo.save(AiUsage.builder()
-                .provider(provider)
-                .operation(op)
-                .userId(userId)
-                .sessionId(sessionId)
-                .success(success)
-                .fellBack(fellBack)
-                .latencyMs((int) (System.currentTimeMillis() - startedAt))
-                .error(error == null ? null : error.substring(0, Math.min(error.length(), 500)))
-                .build());
+        // This is a log entry. If writing it fails (the database is briefly unreachable, the row is
+        // rejected), the user's answer or round must still go through: a failed log line is never a
+        // reason to show "Something went wrong".
+        try {
+            usageRepo.save(AiUsage.builder()
+                    .provider(provider)
+                    .operation(op)
+                    .userId(userId)
+                    .sessionId(sessionId)
+                    .success(success)
+                    .fellBack(fellBack)
+                    .latencyMs((int) (System.currentTimeMillis() - startedAt))
+                    .error(error == null ? null : error.substring(0, Math.min(error.length(), 500)))
+                    .build());
+        } catch (RuntimeException e) {
+            log.warn("Couldn't record AI usage for {} {}: {}", provider, op, e.toString());
+        }
     }
 }

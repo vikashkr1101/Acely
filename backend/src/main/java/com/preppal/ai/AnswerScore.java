@@ -21,7 +21,7 @@ public record AnswerScore(
     /** Graceful result when no AI provider could evaluate the answer — flagged as estimated. */
     public static AnswerScore fallback() {
         return new AnswerScore(65, 60, 65, 65, 64,
-                "Nice effort! We couldn't analyse this one in depth right now, but you're building the habit — keep going. 💪",
+                "Nice effort! We couldn't analyse this one in depth right now, but you're building the habit: keep going. 💪",
                 "", null, true);
     }
 }

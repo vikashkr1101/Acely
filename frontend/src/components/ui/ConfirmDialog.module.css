@@ -1,0 +1,11 @@
+.backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgba(15, 12, 28, 0.55); backdrop-filter: blur(3px); animation: fade 0.15s ease; }
+.dialog { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.5); padding: 24px; animation: pop 0.18s ease; }
+.title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.body { font-size: 14px; line-height: 1.55; color: var(--muted); margin: 8px 0 0; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.danger { background: #dc2626; box-shadow: 0 9px 20px -10px rgba(220, 38, 38, 0.6); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .backdrop, .dialog { animation: none; } }
+@media (max-width: 420px) { .actions > button { flex: 1; justify-content: center; } }

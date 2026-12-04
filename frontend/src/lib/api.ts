@@ -39,7 +39,18 @@ export interface SignupResponse {
   verificationRequired: boolean;
 }
 
+/** The four interview sections. Readiness, the dashboard and the journey only ever deal in these. */
 export type InterviewType = "HR" | "TECHNICAL" | "BEHAVIORAL" | "PROJECT";
+/** What a single session or question can be: an interview section, or a Study (knowledge) question. */
+export type QuestionKind = InterviewType | "KNOWLEDGE";
+/** Where a session came from: the Resume tab, Study on uploaded notes, or Study on a subject. null = an ordinary mock. */
+export type SessionOrigin = "RESUME" | "NOTES" | "SUBJECT" | "PLAN";
+/** What a question is grounded in — shown beside the feedback. */
+export interface Source {
+  kind: "NOTES" | "RESUME";
+  label: string;
+  excerpt: string | null;
+}
 export type InterviewTrack = "BACKEND" | "FRONTEND" | "FULLSTACK" | "DATA" | "QA" | "DEVOPS" | "GENERAL";
 export type ExperienceLevel = "FRESHER" | "ZERO_ONE" | "ONE_TWO" | "TWO_THREE" | "THREE_FIVE" | "FIVE_PLUS";
 export type Difficulty = "NORMAL" | "HARD";
@@ -65,10 +76,16 @@ export interface QuestionDto {
   feedback: string | null;
   modelAnswer: string | null;
   score: number | null;
-  questionType: InterviewType | null;
+  questionType: QuestionKind | null;
   followUp: boolean;
   dimensions: DimensionScore[];
   attempts: Attempt[];
+  source?: Source | null;
+  /** Exam style: what the question is worth, and the marks earned (nearest half). null = interview style. */
+  marks?: number | null;
+  marksAwarded?: number | null;
+  /** Answered, but no AI provider could evaluate it — the score is a placeholder, not a result. */
+  estimated?: boolean;
 }
 export interface InterviewDto {
   id: string;
@@ -81,6 +98,9 @@ export interface InterviewDto {
   summary: string | null;
   createdAt: string;
   questions: QuestionDto[];
+  interviewType?: QuestionKind | null;
+  origin?: SessionOrigin | null;
+  documentId?: string | null;
 }
 export interface AnswerFeedback {
   questionId: string;
@@ -93,6 +113,11 @@ export interface AnswerFeedback {
   feedback: string;
   modelAnswer: string;
   followUp: QuestionDto | null;
+  source?: Source | null;
+  marks?: number | null;
+  marksAwarded?: number | null;
+  /** True when no AI provider could evaluate the answer (placeholder score). */
+  estimated?: boolean;
 }
 export interface ScoreProgress {
   done: boolean;
@@ -110,7 +135,9 @@ export interface Report {
   id: string;
   role: string;
   mode: string;
-  interviewType: InterviewType | null;
+  interviewType: QuestionKind | null;
+  origin?: SessionOrigin | null;
+  documentId?: string | null;
   experienceLevel: ExperienceLevel | null;
   scoringMode: "PRACTICE" | "INTERVIEW" | null;
   difficulty: Difficulty | null;
@@ -207,9 +234,142 @@ export interface ReportSummary {
   nervesAfter: number | null;
   topSkill: string | null;
   scoringMode: "PRACTICE" | "INTERVIEW" | null;
-  interviewType: InterviewType | null;
+  interviewType: QuestionKind | null;
   checkpoint: boolean;
   createdAt: string;
+  origin?: SessionOrigin | null;
+}
+
+// ── Resume tab ──
+export type ClaimStatus = "UNTESTED" | "DEFENDED" | "SHAKY" | "AT_RISK";
+export type ClaimKind = "PROJECT" | "SKILL" | "EXPERIENCE" | "ACHIEVEMENT";
+export interface ResumeClaim {
+  id: string;
+  kind: ClaimKind;
+  label: string;
+  detail: string;
+  status: ClaimStatus;
+  score: number | null;
+  testedAt: string | null;
+  sessionId: string | null;
+  /** The user asked not to be questioned on this highlight. */
+  hidden: boolean;
+}
+export interface ResumeMap {
+  present: boolean;
+  fileName: string | null;
+  role: string | null;
+  updatedAt: string | null;
+  mapped: boolean; // false = saved, but the AI couldn't read it into claims yet
+  defended: number;
+  shaky: number;
+  atRisk: number;
+  untested: number;
+  claims: ResumeClaim[];
+  /** The highlights "Start a resume round" would ask about right now, in order. */
+  nextRound: string[];
+}
+
+// ── Upcoming Interview ──
+export interface PlanQuestion {
+  text: string;
+  kind: "RESUME" | "JOB" | "HR";
+  /** What a good answer covers. */
+  covers: string;
+  /** The resume line it is about, for a RESUME question. */
+  claimLabel: string | null;
+  score: number | null;
+  /** Answered and saved, but not scored yet (the AI was unavailable). */
+  waiting: boolean;
+}
+export interface PlanStep {
+  /** INTRO · RESUME · JOB · DEEP · HR */
+  key: string;
+  title: string;
+  why: string;
+  minutes: number;
+  status: "TODO" | "IN_PROGRESS" | "DONE";
+  sessionId: string | null;
+  score: number | null;
+  /** Done, but an answer in it is still waiting to be scored. */
+  unscored: boolean;
+  questions: PlanQuestion[];
+}
+export interface UpcomingPlan {
+  id: string;
+  role: string;
+  company: string | null;
+  /** 0 today · 1 tomorrow · 3 in a few days · 7 next week or later */
+  daysLeft: number;
+  usedResume: boolean;
+  /** The AI was busy: built from ready-made questions, with no reading of the job. */
+  readyMade: boolean;
+  createdAt: string;
+  topics: { name: string; why: string }[];
+  matches: { need: string; evidence: string }[];
+  gaps: { need: string; advice: string }[];
+  intro: string;
+  askThem: string[];
+  steps: PlanStep[];
+  extras: { title: string; why: string; href: string }[];
+  answered: number;
+  /** Answers saved without a score because the AI was unavailable. */
+  waiting: number;
+  total: number;
+  average: number | null;
+}
+export interface PlanSummary {
+  id: string;
+  role: string;
+  company: string | null;
+  daysLeft: number;
+  createdAt: string;
+  stepsDone: number;
+  steps: number;
+}
+
+// ── Study tab ──
+export type SectionStatus = "UNTESTED" | "SOLID" | "SHAKY" | "WEAK";
+export interface NotesSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  sections: number;
+  covered: number;
+  solid: number;
+}
+export interface NotesSection {
+  id: string;
+  ordinal: number;
+  label: string;
+  preview: string;
+  status: SectionStatus;
+  score: number | null;
+}
+export interface NotesDetail extends NotesSummary {
+  semanticSearch: boolean;
+  suggestedCount: number;
+  map: NotesSection[];
+}
+/** How a Study round is asked. EXAM uses the three mark counters; INTERVIEW uses count. */
+export interface StudyHow {
+  topic?: string;
+  style: "INTERVIEW" | "EXAM";
+  count?: number;
+  twoMark?: number;
+  fiveMark?: number;
+  tenMark?: number;
+  /** Notes only: ask from exactly this section of the map (instead of searching for a typed topic). */
+  sectionId?: string;
+  /** The user was told the AI is busy and chose ready-made questions. */
+  allowStandard?: boolean;
+  /** Notes only, with no section or topic chosen: revise weak sections, or cover untried ones. */
+  focus?: "WEAK" | "NEW";
+}
+
+/** True when a round could not start because every AI provider is busy (nothing was created or spent). */
+export function isAiBusy(e: unknown): boolean {
+  return !!e && typeof e === "object" && (e as { code?: string }).code === "AI_BUSY";
 }
 
 // ── Cold-start handling ──────────────────────────────────────────────────────────────────────
@@ -230,7 +390,7 @@ const AI_TIMEOUT_MS = 180_000;
 const LAST_OK_KEY = "acely_server_ok_at";
 
 const TIMEOUT_MESSAGE =
-  "The server is taking longer than usual to respond. It may still be starting up — please wait a moment and try again.";
+  "The server is taking longer than usual to respond. It may still be starting up. Please wait a moment and try again.";
 const UNREACHABLE_MESSAGE =
   "We couldn't connect to the server. Please check your internet connection and try again.";
 const STARTING_MESSAGE =
@@ -297,16 +457,19 @@ async function request<T>(
   }, SLOW_MS);
 
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...options,
       signal: controller.signal,
       headers: {
-        "Content-Type": "application/json",
+        // A file upload (FormData) must NOT carry a JSON content type — the browser sets the multipart boundary.
+        ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers ?? {}),
       },
     });
+    text = await res.text();
   } catch {
     // fetch() throws a bare "Failed to fetch" / AbortError on network failures and on our own
     // timeout. Give the user something they can act on instead of the raw browser message.
@@ -330,21 +493,27 @@ async function request<T>(
       throw err;
     }
     let message = "Something went wrong. Please try again.";
+    let code: string | undefined;
     try {
-      const body = await res.json();
+      const body = JSON.parse(text);
       // Spring puts our thrown message in `message`; our own APIs may use `error`.
       if (body?.message) message = body.message;
       else if (body?.error) message = body.error;
+      if (typeof body?.code === "string") code = body.code;
     } catch {
       /* non-JSON error */
     }
-    const err = new Error(message) as Error & { status?: number };
+    const err = new Error(message) as Error & { status?: number; code?: string };
     err.status = res.status; // let callers branch (e.g. 400 = bad input → fix the form)
+    err.code = code;         // e.g. AI_BUSY → offer ready-made questions
     throw err;
   }
   // Some endpoints may return no body
-  const text = await res.text();
-  return (text ? JSON.parse(text) : null) as T;
+  try {
+    return (text ? JSON.parse(text) : null) as T;
+  } catch {
+    throw new Error("The server sent an unreadable response. Please try again.");
+  }
 }
 
 export const api = {
@@ -416,6 +585,9 @@ export const api = {
     track?: InterviewTrack;
     stack?: string;
     companyType?: CompanyType;
+    useResume?: boolean;
+    /** The user was told the AI is busy and chose ready-made questions. */
+    allowStandard?: boolean;
   }) =>
     request<InterviewDto>("/api/interviews", {
       method: "POST",
@@ -423,6 +595,10 @@ export const api = {
     }, AI_TIMEOUT_MS),
 
   getInterview: (id: string) => request<InterviewDto>(`/api/interviews/${id}`),
+
+  /** Score an answer that was saved while the AI was unavailable. Nothing is retyped; safe to repeat. */
+  rescore: (sessionId: string, questionId: string) =>
+    request<AnswerFeedback>(`/api/interviews/${sessionId}/rescore`, { method: "POST", body: JSON.stringify({ questionId }) }, AI_TIMEOUT_MS),
 
   report: (id: string) => request<Report>(`/api/interviews/${id}/report`),
 
@@ -470,7 +646,52 @@ export const api = {
   submitFeedback: (body: { rating?: number | null; category: FeedbackCategory; message?: string | null; sessionId?: string | null }) =>
     request<void>("/api/feedback", { method: "POST", body: JSON.stringify(body) }),
 
+  // ── Resume: upload once, then defend every line of it ──
+  resume: () => request<ResumeMap>("/api/resume"),
+  uploadResume: (input: { file?: File; text?: string }) => {
+    const form = new FormData();
+    if (input.file) form.append("file", input.file);
+    else form.append("text", input.text ?? "");
+    return request<ResumeMap>("/api/resume", { method: "POST", body: form }, AI_TIMEOUT_MS);
+  },
+  remapResume: () => request<ResumeMap>("/api/resume/remap", { method: "POST" }, AI_TIMEOUT_MS),
+  deleteResume: () => request<void>("/api/resume", { method: "DELETE" }),
+  /** Hide a highlight so it is never asked about, or show it again. */
+  setClaimHidden: (claimId: string, hidden: boolean) =>
+    request<ResumeMap>(`/api/resume/claims/${claimId}/hidden`, { method: "PUT", body: JSON.stringify({ hidden }) }),
+  /** One claim drilled in depth (claimId), or a round across the claims that need it most. */
+  defendResume: (claimId?: string, allowStandard = false) =>
+    request<InterviewDto>("/api/resume/defend", { method: "POST", body: JSON.stringify({ ...(claimId ? { claimId } : {}), ...(allowStandard ? { allowStandard } : {}) }) }, AI_TIMEOUT_MS),
+
+  // ── Study: a subject, or your own notes ──
+  notes: () => request<NotesSummary[]>("/api/documents"),
+  notesDetail: (id: string) => request<NotesDetail>(`/api/documents/${id}`),
+  uploadNotes: (input: { file?: File; text?: string; title?: string }) => {
+    const form = new FormData();
+    if (input.file) form.append("file", input.file);
+    else form.append("text", input.text ?? "");
+    if (input.title) form.append("title", input.title);
+    return request<NotesDetail>("/api/documents", { method: "POST", body: form }, AI_TIMEOUT_MS);
+  },
+  deleteNotes: (id: string) => request<void>(`/api/documents/${id}`, { method: "DELETE" }),
+  studyNotes: (id: string, how: StudyHow) =>
+    request<InterviewDto>(`/api/documents/${id}/sessions`, { method: "POST", body: JSON.stringify(how) }, AI_TIMEOUT_MS),
+  studySubject: (subject: string, how: StudyHow) =>
+    request<InterviewDto>("/api/study/sessions", { method: "POST", body: JSON.stringify({ subject, ...how }) }, AI_TIMEOUT_MS),
+
   // ── admin (email-gated server-side; a 403 means not an admin) ──
+  // Upcoming Interview: one AI call writes the plan; its steps then start with no AI call.
+  plans: () => request<PlanSummary[]>("/api/plans"),
+  plan: (id: string) => request<UpcomingPlan>(`/api/plans/${id}`),
+  createPlan: (body: { role: string; company?: string; jd: string; daysLeft: number; useResume: boolean; allowStandard?: boolean }) =>
+    request<UpcomingPlan>("/api/plans", { method: "POST", body: JSON.stringify(body) }, AI_TIMEOUT_MS),
+  reschedulePlan: (id: string, daysLeft: number) =>
+    request<UpcomingPlan>(`/api/plans/${id}/when`, { method: "PUT", body: JSON.stringify({ daysLeft }) }),
+  /** Have the AI write a plan that was made from ready-made questions. Free. */
+  rebuildPlan: (id: string) => request<UpcomingPlan>(`/api/plans/${id}/rebuild`, { method: "POST" }, AI_TIMEOUT_MS),
+  startPlanStep: (id: string, key: string) =>
+    request<InterviewDto>(`/api/plans/${id}/steps/${key}/start`, { method: "POST" }),
+
   adminInsights: () => request<AdminInsights>("/api/admin/insights"),
   adminUsers: () => request<AdminUser[]>("/api/admin/users"),
   adminPrune: () => request<{ deleted: number }>("/api/admin/prune-ai-usage", { method: "POST" }),

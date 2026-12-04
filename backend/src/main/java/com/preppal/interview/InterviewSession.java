@@ -88,6 +88,21 @@ public class InterviewSession {
     @Column(name = "prompt_version")
     private String promptVersion;
 
+    /** Where a non-standard session came from: RESUME (a Resume Defense drill) or NOTES (Study). Null otherwise. */
+    @Column(name = "origin")
+    private String origin;
+
+    /** The Interview Tomorrow plan this round is a step of (origin = PLAN), and which step. */
+    @Column(name = "plan_id")
+    private UUID planId;
+
+    @Column(name = "plan_step")
+    private Integer planStep;
+
+    /** The notes this session was asked from (Study). Null once the notes are deleted. */
+    @Column(name = "document_id")
+    private UUID documentId;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

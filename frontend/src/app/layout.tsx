@@ -10,12 +10,12 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 const DESC =
-  "Free, private AI mock interviews that get you interview-ready — honest feedback, a real readiness score, and a clear next step every time.";
+  "Free AI mock interviews for students and freshers. Practise questions on your resume, DBMS, OS and CN, or your own notes, and track your interview readiness.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://acely.in"),
   title: {
-    default: "Acely — Free AI Mock Interviews for Students & Freshers",
+    default: "Acely – AI Mock Interviews, Resume & Subject Practice for Students & Freshers",
     template: "%s · Acely",
   },
   description: DESC,
@@ -24,6 +24,11 @@ export const metadata: Metadata = {
     "AI mock interview",
     "mock interview for freshers",
     "interview practice for students",
+    "resume based interview questions",
+    "DBMS interview questions practice",
+    "operating system interview questions",
+    "computer networks interview questions",
+    "OOP interview questions",
     "technical interview practice",
     "HR interview questions",
     "behavioral interview practice",
@@ -34,26 +39,57 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://acely.in",
     siteName: "Acely",
-    title: "Acely — Practice. Improve. Ace it.",
+    title: "Acely – AI Mock Interviews, Resume & Subject Practice for Students & Freshers",
     description: DESC,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Acely — Practice. Improve. Ace it.",
+    title: "Acely – AI Mock Interviews, Resume & Subject Practice for Students & Freshers",
     description: DESC,
   },
 };
 
-// Structured data — tells Google this is a free web software product (richer results).
+// Structured data — tells Google who runs the site, what the site is called, and that the product is
+// a free web app with these features. "alternateName" helps separate this Acely from same-name sites.
 const JSON_LD = {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Acely",
-  applicationCategory: "EducationalApplication",
-  operatingSystem: "Web",
-  url: "https://acely.in",
-  description: DESC,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://acely.in/#org",
+      name: "Acely",
+      url: "https://acely.in",
+      logo: "https://acely.in/logo.svg",
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://acely.in/#site",
+      name: "Acely",
+      alternateName: ["Acely Mock Interviews", "Acely AI Interview Practice", "acely.in"],
+      url: "https://acely.in",
+      publisher: { "@id": "https://acely.in/#org" },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Acely",
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web",
+      url: "https://acely.in",
+      description: DESC,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+      featureList: [
+        "AI mock interviews by text or voice",
+        "Concept practice for DBMS, Operating Systems, Computer Networks, OOP, DSA and SQL",
+        "Questions from your own notes",
+        "Exam-style practice with 2, 5 and 10 mark questions",
+        "Interview questions from your own resume",
+        "Feedback with evidence on your answers",
+        "A prep plan for an upcoming interview, from the job description and your resume",
+        "Standardized readiness score",
+      ],
+      publisher: { "@id": "https://acely.in/#org" },
+    },
+  ],
 };
 
 export default function RootLayout({

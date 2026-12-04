@@ -31,14 +31,13 @@ export function AccountGate() {
       <div className="dm-modal" role="dialog" aria-modal="true" aria-labelledby="dm-gate-title" tabIndex={-1} ref={boxRef}>
         <button className="dm-x" aria-label="Close" onClick={() => setOpen(false)}>×</button>
         <div className="ic">🎯</div>
-        <h2 id="dm-gate-title">Ready to practise for real?</h2>
+        <h2 id="dm-gate-title">Start your own practice round</h2>
         <p>
-          You&apos;ve been exploring a demo. A real practice needs a free account, so your answers,
-          scores and progress are saved to you. It takes under a minute, and it&apos;s free.
+          Create a free account to save your answers, scores and progress.
         </p>
         <div className="acts">
           <Link href="/signup" className="dm-pbtn primary" onClick={() => trackDemo("signup")}>
-            Yes, create my free account →
+            Create a free account →
           </Link>
           <button className="dm-pbtn" onClick={() => setOpen(false)}>Keep exploring the demo</button>
         </div>

@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Acely — free AI mock interviews";
+export const alt = "Acely free AI mock interviews";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

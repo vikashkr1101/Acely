@@ -32,7 +32,9 @@ interface Recognition {
 
 export type VoiceStatus = "idle" | "listening" | "reconnecting" | "blocked";
 
-const STALL_MS = 5000; // no transcript for this long WHILE the user is audibly speaking = a real stall
+const STALL_MS = 1500; // this much AUDIBLE speech with no transcript at all = a real stall (words normally appear within ~0.5s)
+const STALL_MAX_MS = 8000; // back off to this if reconnecting does not help (steady background noise, not speech)
+const TICK_MS = 200; // how often the watchdog samples the mic
 const LEVEL_THRESH = 0.04; // RMS mic level above this = genuine sound (not room noise / silence)
 
 /**
@@ -41,7 +43,7 @@ const LEVEL_THRESH = 0.04; // RMS mic level above this = genuine sound (not room
  *  (b) SELF-HEALS — a retrying restart survives the "engine releasing" window, and an `onstart`
  *      running-flag prevents double-starts;
  *  (c) STALL WATCHDOG — a lightweight mic-level meter gates a reconnect so it fires ONLY when the user
- *      is audibly speaking but nothing has transcribed for ~5s (the real bug), never during a normal
+ *      has audibly spoken for ~1.5s with nothing transcribed (the real bug), never during a normal
  *      pause or a long answer that's transcribing fine. Surfaces `status` so the UI is never silent.
  */
 export function useSpeechRecognition() {
@@ -56,6 +58,8 @@ export function useSpeechRecognition() {
   const runningRef = useRef(false); // is the engine actually running right now?
   const restartRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastResultRef = useRef(0); // when we last got any (interim or final) transcript
+  const voicedMsRef = useRef(0); // audible speech heard since the last transcript
+  const stallNeedRef = useRef(STALL_MS); // audible speech needed before we reconnect (grows if reconnecting did not help)
   const startedAtRef = useRef(0);
   const durationRef = useRef(0);
   const confSumRef = useRef(0);
@@ -143,11 +147,14 @@ export function useSpeechRecognition() {
     rec.onstart = () => {
       runningRef.current = true;
       lastResultRef.current = Date.now();
+      voicedMsRef.current = 0;
       if (wantRef.current) setStatus("listening");
     };
 
     rec.onresult = (e) => {
       lastResultRef.current = Date.now();
+      voicedMsRef.current = 0;
+      stallNeedRef.current = STALL_MS; // it is transcribing again
       if (wantRef.current) setStatus("listening"); // no-op re-render if already listening
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -168,7 +175,9 @@ export function useSpeechRecognition() {
     rec.onend = () => {
       runningRef.current = false;
       // Routine end (pause / Chrome's periodic cutoff) — resume seamlessly, keep status "listening".
-      if (wantRef.current) scheduleRestart(250);
+      // Restart at once: every millisecond the engine is down is speech that never gets transcribed.
+      // (If it is still releasing, tryStart retries by itself.)
+      if (wantRef.current) scheduleRestart(0);
       else setListening(false);
     };
 
@@ -191,13 +200,20 @@ export function useSpeechRecognition() {
         tryStart();
         return;
       }
-      // Running but STALLED: audible speech, yet no transcript for STALL_MS → force a reconnect.
-      if (runningRef.current && now - lastResultRef.current > STALL_MS && micLevel() > LEVEL_THRESH) {
-        setStatus("reconnecting");
-        lastResultRef.current = now; // avoid re-triggering while it restarts
+      // Running but STALLED: the user has audibly spoken for a while, yet nothing transcribed -> reconnect.
+      // Counting audible time (not clock time) means a pause never triggers it, and a stall is caught
+      // in about 1.5s of speech instead of 5s. stop() makes the engine hand over what it already heard.
+      if (!runningRef.current) return;
+      if (micLevel() > LEVEL_THRESH) voicedMsRef.current += TICK_MS;
+      if (voicedMsRef.current >= stallNeedRef.current) {
+        // Show "reconnecting" only if the first quiet reconnect did not bring the words back.
+        if (stallNeedRef.current > STALL_MS) setStatus("reconnecting");
+        voicedMsRef.current = 0;
+        stallNeedRef.current = Math.min(stallNeedRef.current * 2, STALL_MAX_MS);
+        lastResultRef.current = now;
         try { rec.stop(); } catch { /* onend will restart */ }
       }
-    }, 1000);
+    }, TICK_MS);
 
     return () => {
       wantRef.current = false;
@@ -217,6 +233,8 @@ export function useSpeechRecognition() {
     if (!startedAtRef.current) startedAtRef.current = Date.now();
     wantRef.current = true;
     lastResultRef.current = Date.now();
+    voicedMsRef.current = 0;
+    stallNeedRef.current = STALL_MS;
     setListening(true);
     setStatus("listening");
     void setupMeter();

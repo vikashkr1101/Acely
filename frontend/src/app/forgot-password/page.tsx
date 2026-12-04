@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
       {sent ? (
         <p className="auth-note">
           If an account exists for <b>{email}</b>, a reset link is on its way. Check your inbox
-          (and spam) — the link expires in 45 minutes.
+          and spam folder. The link expires in 45 minutes.
         </p>
       ) : (
         <form onSubmit={submit}>

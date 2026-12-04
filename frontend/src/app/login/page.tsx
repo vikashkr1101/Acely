@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { authHref, safeNext } from "@/lib/authNext";
 import { FiMail, FiLock } from "react-icons/fi";
-import { api } from "@/lib/api";
+import { api, setToken } from "@/lib/api";
 import { useAuthAction } from "@/lib/useAuthAction";
 import { AuthShell, Field } from "@/components/auth/AuthShell";
 
 export default function LoginPage() {
-  const { submit, enter, error, loading, router } = useAuthAction();
+  return <Suspense fallback={null}><LoginForm /></Suspense>;
+}
+
+function LoginForm() {
+  const next = safeNext(useSearchParams().get("next"));
+  const { submit, error, loading, router } = useAuthAction();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -17,7 +24,7 @@ export default function LoginPage() {
       title="Welcome back 👋"
       subtitle="Log in to keep practicing."
       altText="New here?"
-      altHref="/signup"
+      altHref={authHref("/signup", next)}
       altLabel="Create a free account"
     >
       <form
@@ -25,11 +32,12 @@ export default function LoginPage() {
           submit(e, async () => {
             try {
               const { token } = await api.login(email, password);
-              enter(token);
+              setToken(token);
+              router.push(next ?? "/dashboard");
             } catch (err) {
               // Unverified account → the backend sent a fresh code; go finish verification.
               if ((err as { status?: number })?.status === 403) {
-                router.push(`/verify?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+                router.push(authHref("/verify", next, email.trim().toLowerCase()));
                 return;
               }
               throw err;

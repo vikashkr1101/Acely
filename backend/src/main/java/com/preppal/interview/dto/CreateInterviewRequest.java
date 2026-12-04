@@ -24,7 +24,22 @@ public record CreateInterviewRequest(
         InterviewTrack track,
         @Size(max = 60) String stack,
         CompanyType companyType,
-        @Min(1) @Max(10) Integer count) {
+        @Min(1) @Max(10) Integer count,
+        Boolean useResume,
+        Boolean allowStandard) {
+
+    /**
+     * The user was told the AI is busy and chose ready-made questions. Never for a Readiness Check:
+     * that is a measurement, and it needs the AI to mark it.
+     */
+    public boolean acceptsReadyMade() {
+        return allowStandard != null && allowStandard && !isCheckpoint();
+    }
+
+    /** Ask from the candidate's uploaded resume (ignored for Readiness Checks, which stay standardized). */
+    public boolean wantsResume() {
+        return useResume != null && useResume && !isCheckpoint();
+    }
 
     public boolean isCheckpoint() {
         return checkpoint != null && checkpoint;

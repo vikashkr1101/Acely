@@ -1,5 +1,5 @@
 .head { margin-bottom: 4px; }
-.kick { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brand); }
+.kick { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brandink); }
 .title { font-size: 28px; letter-spacing: -0.02em; margin: 8px 0 0; }
 .lede { color: var(--muted); font-size: 15px; max-width: 60ch; margin: 10px 0 0; }
 
@@ -17,7 +17,7 @@
 .steps { display: flex; flex-direction: column; gap: 0; margin-left: 45px; }
 .step { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 9px 0; position: relative; }
 .step:not(:last-child)::before { content: ""; position: absolute; left: 10px; top: 26px; bottom: -9px; width: 2px; background: var(--line); }
-.step .n { width: 22px; height: 22px; border-radius: 50%; background: var(--grad); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; z-index: 1; }
+.step .n { width: 22px; height: 22px; border-radius: 50%; background: var(--action-gradient); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; z-index: 1; }
 .step .t { font-size: 14px; }
 .step .t b { font-weight: 700; }
 .step .t em { color: var(--muted); font-style: normal; }
@@ -34,11 +34,11 @@
 
 .dd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 0 45px; }
 .dcard { border-radius: 12px; padding: 12px 14px; font-size: 13px; border: 1px solid var(--line); }
-.dcard.do { background: #e7f8ee; }
+.dcard.do { background: var(--success-bg); }
 .dcard.dont { background: var(--soft2); }
 .dcard .h { font-weight: 800; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 7px; }
-.dcard.do .h { color: #16a34a; }
-.dcard.dont .h { color: var(--brand2); }
+.dcard.do .h { color: var(--success-text); }
+.dcard.dont .h { color: var(--danger-text); }
 .dcard ul { margin: 0; padding-left: 16px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 
 .starrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 0 45px; }
@@ -47,8 +47,20 @@
 .starc b { display: block; font-size: 13px; margin: 4px 0 2px; }
 .starc span { font-size: 12px; color: var(--muted); }
 
+.go { margin: 18px 0 0 45px; }
+.sub { display: inline-block; margin-top: 4px; font-size: 12.5px; font-weight: 800; color: var(--brandink); }
+.sub:hover { text-decoration: underline; }
+.plan { background: var(--grad-soft); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 20px; margin-top: 18px; font-size: 14px; }
+.plan b { font-size: 15px; }
+.plan ol { margin: 8px 0 0; padding-left: 20px; list-style: decimal; display: flex; flex-direction: column; gap: 5px; color: var(--ink-soft); }
+.plan a { font-weight: 700; color: var(--brandink); text-decoration: underline; text-underline-offset: 2px; }
+:root[data-theme="dark"] .plan a, :root[data-theme="dark"] .sub { color: #e79af0; }
+/* dark mode: the green "Do" card was a fixed light colour */
+:root[data-theme="dark"] .dcard.do { background: rgba(34, 197, 94, 0.1); }
+:root[data-theme="dark"] .dcard.do .h { color: #4ade80; }
+
 @media (max-width: 560px) {
-  .why, .steps, .example, .dd, .qlist, .starrow { margin-left: 0; }
+  .why, .steps, .example, .dd, .qlist, .starrow, .go { margin-left: 0; }
   .dd { grid-template-columns: 1fr; }
   .starrow { grid-template-columns: 1fr 1fr; }
 }

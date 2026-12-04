@@ -16,7 +16,7 @@ public class GeminiClient extends LlmClient {
     private final String apiKey;
     private final String model;
     private final String baseUrl;
-    private final RestClient http = RestClient.create();
+    private final RestClient http = AiHttp.client(AiHttp.FAST);
 
     public GeminiClient(
             @Value("${preppal.gemini.api-key:}") String apiKey,
@@ -40,7 +40,7 @@ public class GeminiClient extends LlmClient {
     @Override
     protected String complete(String systemPrompt, String userPrompt, double temperature) throws Exception {
         Map<String, Object> body = Map.of(
-                "contents", List.of(Map.of("parts", List.of(Map.of("text", systemPrompt + "\n\n" + userPrompt)))),
+                "contents", List.of(Map.of("parts", List.of(Map.of("text", styled(systemPrompt) + "\n\n" + userPrompt)))),
                 "generationConfig", Map.of("temperature", temperature, "responseMimeType", "application/json"));
 
         String raw = http.post()

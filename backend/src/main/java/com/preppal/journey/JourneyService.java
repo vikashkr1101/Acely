@@ -57,7 +57,8 @@ public class JourneyService {
                 measurements.add(new JourneyDto.Measurement(
                         s.getCreatedAt(), s.getOverallScore(), s.isCheckpoint(), s.getRole(),
                         perSection(s), nervesBefore.get(s.getId())));
-            } else if (s.getScoringMode() == ScoringMode.PRACTICE && s.getInterviewType() != null) {
+            } else if (s.getScoringMode() == ScoringMode.PRACTICE && s.getInterviewType() != null
+                    && s.getInterviewType().isInterviewSection()) {   // notes (Study) sessions aren't interview practice
                 practice.add(new JourneyDto.PracticePoint(
                         s.getCreatedAt(), s.getInterviewType().name(), s.getOverallScore(), s.getRole(),
                         typeDims(s)));

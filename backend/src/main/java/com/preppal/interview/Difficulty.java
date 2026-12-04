@@ -10,17 +10,17 @@ public enum Difficulty {
     /** Guidance woven into the question-generation prompt. */
     public String generationGuidance() {
         return this == HARD
-                ? "Make this a HARD round: ask deeper, more probing questions — push past definitions into "
+                ? "Make this a HARD round: ask deeper, more probing questions: push past definitions into "
                   + "the why, trade-offs, edge cases and follow-the-thread scenarios. Fewer softballs."
-                : "Keep this a NORMAL round: fair, realistic questions for the level — not deliberately tough.";
+                : "Keep this a NORMAL round: fair, realistic questions for the level, not deliberately tough.";
     }
 
     /** Guidance woven into the evaluation prompt (grading strictness). */
     public String gradingGuidance() {
         return this == HARD
-                ? "This is a HARD round — grade strictly: apply the LOW end of each band, and a merely "
+                ? "This is a HARD round: grade strictly: apply the LOW end of each band, and a merely "
                   + "adequate answer should not exceed 60. Reserve high scores for genuinely excellent answers."
-                : "This is a NORMAL round — grade fairly against the bands as written.";
+                : "This is a NORMAL round: grade fairly against the bands as written.";
     }
 
     public static Difficulty orDefault(Difficulty d) {

@@ -41,7 +41,7 @@ export default function ReportDetailPage({ params }: { params: Promise<{ id: str
             <Link href="/reports" className="btn" style={{ marginTop: 16 }}>← Back to reports</Link>
           </div>
         ) : (
-          <ReportView report={report} userName={userName} />
+          <ReportView report={report} userName={userName} onReload={() => api.report(id).then(setReport)} />
         )}
       </div>
     </AppShell>

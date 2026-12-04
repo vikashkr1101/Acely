@@ -14,7 +14,7 @@ type Call = (typeof trace.calls)[number];
 const PROVIDER: Record<string, string> = { ZHIPU: "Zhipu", GEMINI: "Gemini", GROQ: "Groq", STATIC: "Built-in fallback" };
 
 function secs(ms: number | null) {
-  if (ms == null) return "—";
+  if (ms == null) return "-";
   return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
 }
 /** "503 Service Unavailable: {...\"message\": \"This model is…\"}" → "503 · This model is…" */
@@ -67,11 +67,15 @@ export function BehindTheScenes({ open, onClose }: { open: boolean; onClose: () 
         <div className="bts-eyebrow">Behind the scenes</div>
         <h2 id="bts-title">One AI provider went down. The interview didn&apos;t.</h2>
         <p className="lede">
-          Acely never relies on a single AI model. Every AI operation has an ordered fallback chain: if a
+          Acely never relies on a single AI model. Writing questions, scoring answers and the report summary each have an ordered fallback chain: if a
           provider errors or times out, the next one takes over. A rate limit (HTTP 429) is first retried on
           the same provider with backoff. Every call is logged, and below is the real log from this demo.
         </p>
 
+        <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 8px" }}>
+          The order below is the one in use when this demo was recorded. Today Groq is tried first for writing
+          questions, and ready-made questions are used only if the user chooses them.
+        </p>
         <div className="bts-chain" aria-label="Fallback chains">
           <div>
             <span className="lbl">Questions &amp; analysis</span>

@@ -105,15 +105,15 @@ export default function JourneyPage() {
     if (stats.length > 0) {
       const strongest = [...stats].sort((a, b) => b.avg - a.avg)[0];
       out.push({ icon: "🧭", color: COLOR[strongest.s], bg: COLOR_BG[strongest.s],
-        title: `${LABEL[strongest.s]} is your anchor`, body: `Your strongest section (avg ${strongest.avg}) — lean on it while you lift the others.` });
+        title: `${LABEL[strongest.s]} is your strongest section`, body: `Average score in this period: ${strongest.avg}/100.` });
       const swing = [...stats].filter((x) => x.n >= 2).sort((a, b) => b.range - a.range)[0];
       if (swing && swing.range >= 8)
         out.push({ icon: "🎯", color: COLOR[swing.s], bg: COLOR_BG[swing.s],
-          title: `${LABEL[swing.s]} is your swing section`, body: `It moves ${swing.range} points between sessions — your biggest lever on overall readiness.` });
+          title: `${LABEL[swing.s]} varies the most`, body: `It moves ${swing.range} points between sessions.` });
       const gain = [...stats].filter((x) => x.n >= 2).sort((a, b) => b.gain - a.gain)[0];
       if (gain && gain.gain >= 5 && gain.s !== swing?.s)
         out.push({ icon: "🌱", color: COLOR[gain.s], bg: COLOR_BG[gain.s],
-          title: `Biggest jump: ${LABEL[gain.s]}`, body: `Up ${gain.gain} since you started — the practice is paying off.` });
+          title: `Biggest jump: ${LABEL[gain.s]}`, body: `Up ${gain.gain} since you started.` });
     }
 
     // Readiness vs nerves — the folded-in confidence insight.
@@ -121,11 +121,11 @@ export default function JourneyPage() {
     if (nerves.length >= 2) {
       const fn = nerves[0], ln = nerves[nerves.length - 1];
       if (fn - ln >= 2)
-        out.push({ icon: "🌊", color: "#10b981", bg: "#e7f8ee", title: "Steadier under pressure",
-          body: `Your nerves eased from ${fn}/10 to ${ln}/10 across your measurements — you're not just scoring higher, you're calmer.` });
+        out.push({ icon: "🌊", color: "var(--success-text)", bg: "var(--success-bg)", title: "Steadier under pressure",
+          body: `Your nerves eased from ${fn}/10 to ${ln}/10 across your measurements.` });
       else if (ln - fn >= 2)
-        out.push({ icon: "💛", color: "#f59e0b", bg: "#fdf1e0", title: "Nerves ticked up lately",
-          body: `Your nerves rose from ${fn}/10 to ${ln}/10 — totally normal as real interviews near. The prep is still working.` });
+        out.push({ icon: "💛", color: "var(--warning-text)", bg: "var(--warning-bg)", title: "Nerves ticked up lately",
+          body: `Your nerves rose from ${fn}/10 to ${ln}/10.` });
     }
 
     return out.slice(0, 4);
@@ -154,7 +154,7 @@ export default function JourneyPage() {
           <div className="db-card jr-empty">
             <div className="jr-badge">🧭</div>
             <h3>Your journey starts with a readiness check.</h3>
-            <p>Take a quick readiness check to see where you stand across every section — then watch this fill in as you practise.</p>
+            <p>Take a Readiness Check to start tracking your section scores.</p>
             <Link href="/mock/checkpoint" className="btn">Find my starting line →</Link>
           </div>
         ) : (
@@ -175,7 +175,7 @@ export default function JourneyPage() {
                       {measurements.length === 1 && <> One more measurement and your trend line begins. 📈</>}
                     </p>
                   ) : (
-                    <p className="jr-headline">No readiness checks or mock interviews in this range yet — take one to measure where you stand.</p>
+                    <p className="jr-headline">No Readiness Checks or mock interviews in this date range.</p>
                   )}
 
                   <p className="k" style={{ marginTop: 8 }}>Readiness over time</p>
@@ -245,7 +245,7 @@ export default function JourneyPage() {
                     <span><i className="mk" />mock interview</span>
                   </div>
 
-                  <p className="k" style={{ marginTop: 22 }}>Where you improved — by section</p>
+                  <p className="k" style={{ marginTop: 22 }}>Score change by section</p>
                   {sectionDelta.length > 0 ? (
                     <div className="jr-bars">
                       {sectionDelta.map(({ s, a, b }) => (
@@ -295,12 +295,12 @@ function Grid({ xTicks = [] }: { xTicks?: { x: number; label: string }[] }) {
     <>
       {[0, 25, 50, 75, 100].map((t) => (
         <g key={t}>
-          <line x1={PL} y1={yv(t)} x2={W - PR} y2={yv(t)} stroke="#eef0f7" strokeWidth="1" />
-          <text x={PL - 8} y={yv(t) + 3} textAnchor="end" fontSize="9" fill="#9a9fbb" fontWeight="700">{t}</text>
+          <line x1={PL} y1={yv(t)} x2={W - PR} y2={yv(t)} stroke="var(--line)" strokeWidth="1" />
+          <text x={PL - 8} y={yv(t) + 3} textAnchor="end" fontSize="9" fill="var(--muted)" fontWeight="700">{t}</text>
         </g>
       ))}
       {xTicks.map((tk, i) => (
-        <text key={`x${i}`} x={tk.x} y={H - 6} textAnchor="middle" fontSize="9" fill="#9a9fbb" fontWeight="700">{tk.label}</text>
+        <text key={`x${i}`} x={tk.x} y={H - 6} textAnchor="middle" fontSize="9" fill="var(--muted)" fontWeight="700">{tk.label}</text>
       ))}
     </>
   );
@@ -343,7 +343,7 @@ function ByType({ practice, section, setSection, xt, xTicks }: {
       </div>
 
       {practice.length === 0 ? (
-        <p className="db-card empty">No practice mocks in this range yet — practice a section and it charts here.</p>
+        <p className="db-card empty">No practice rounds in this date range.</p>
       ) : section === "ALL" ? (
         <>
           <p className="jr-headline">Each section&apos;s practice progress over time.</p>

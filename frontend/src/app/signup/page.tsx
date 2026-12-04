@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { authHref, safeNext } from "@/lib/authNext";
 import { FiUser, FiMail, FiLock } from "react-icons/fi";
 import { api } from "@/lib/api";
 import { useAuthAction } from "@/lib/useAuthAction";
 import { AuthShell, Field } from "@/components/auth/AuthShell";
 
 export default function SignupPage() {
+  return <Suspense fallback={null}><SignupForm /></Suspense>;
+}
+
+function SignupForm() {
+  const next = safeNext(useSearchParams().get("next"));
   const { submit, error, loading, router } = useAuthAction();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -15,16 +22,16 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Create your free account"
-      subtitle="Start practicing in seconds — no card needed."
+      subtitle="Free to use. No payment details required."
       altText="Already have an account?"
-      altHref="/login"
+      altHref={authHref("/login", next)}
       altLabel="Log in"
     >
       <form
         onSubmit={(e) =>
           submit(e, async () => {
             await api.signup(name, email, password);
-            router.push(`/verify?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+            router.push(authHref("/verify", next, email.trim().toLowerCase()));
           })
         }
       >

@@ -152,6 +152,7 @@ public class AdminService {
             case TECHNICAL -> "Technical";
             case BEHAVIORAL -> "Behavioral";
             case PROJECT -> "Project";
+            case KNOWLEDGE -> "Notes";
         };
     }
 }

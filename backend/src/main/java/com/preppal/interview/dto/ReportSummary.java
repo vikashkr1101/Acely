@@ -19,5 +19,6 @@ public record ReportSummary(
         String scoringMode,
         String interviewType,
         boolean checkpoint,
-        Instant createdAt) {
+        Instant createdAt,
+        String origin) {        // null | RESUME | NOTES
 }

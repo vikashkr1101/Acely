@@ -13,6 +13,7 @@ const field = { fontSize: 12.5, fontWeight: 700, color: "var(--muted)", marginBo
 export default function ProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [track, setTrack] = useState<InterviewTrack | null>(null);
@@ -27,7 +28,7 @@ export default function ProfilePage() {
       setName(u.name);
       setTrack(u.primaryTrack);
       setStack(u.primaryStack ?? "");
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch(() => setLoadFailed(true)).finally(() => setLoading(false));
   }, [router]);
 
   async function save() {
@@ -36,7 +37,7 @@ export default function ProfilePage() {
       await api.updateProfile({ name: name.trim() || undefined, primaryTrack: track ?? undefined, primaryStack: stack || null });
       setToast("Saved ✓");
     } catch (e) {
-      setToast(e instanceof Error ? e.message : "Couldn't save — please try again.");
+      setToast(e instanceof Error ? e.message : "Couldn’t save your changes. Try again.");
     } finally {
       setSaving(false);
       setTimeout(() => setToast(null), 2800);
@@ -44,6 +45,8 @@ export default function ProfilePage() {
   }
 
   if (loading) return <AppShell><Loader label="Loading profile…" /></AppShell>;
+
+  if (loadFailed) return <AppShell><p role="alert">Could not load your profile. <button className="btn" onClick={() => window.location.reload()}>Retry</button></p></AppShell>;
 
   const card = { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, boxShadow: "var(--sh)", padding: "22px 24px" } as const;
 
@@ -68,7 +71,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <div style={field}>Primary interview track <span style={{ fontWeight: 500, color: "var(--faint)" }}>— your readiness benchmark</span></div>
+            <div style={field}>Primary interview track <span style={{ fontWeight: 500, color: "var(--faint)" }}>(used to compare Readiness Check scores)</span></div>
             <div className="type-grid">
               {TRACKS.map((t) => (
                 <button type="button" key={t.key} className={`type-opt${track === t.key ? " active" : ""}`} onClick={() => { setTrack(t.key); setStack(""); }}>
@@ -81,7 +84,7 @@ export default function ProfilePage() {
 
           {track && STACKS[track] && (
             <div>
-              <div style={field}>Stack <span style={{ fontWeight: 500, color: "var(--faint)" }}>— personalizes your questions</span></div>
+              <div style={field}>Stack <span style={{ fontWeight: 500, color: "var(--faint)" }}>(tailors your questions)</span></div>
               <div className="level-row">
                 {STACKS[track]!.map((sName) => (
                   <button type="button" key={sName} className={`level-pill${stack === sName ? " active" : ""}`} onClick={() => setStack(sName)}>{sName}</button>
@@ -101,7 +104,7 @@ export default function ProfilePage() {
           </div>
 
           <p style={{ fontSize: 12, color: "var(--faint)", margin: 0 }}>
-            Changing your track starts a fresh benchmark — past Readiness Checks keep the track they were taken on.
+            After you switch tracks, new Readiness Checks use the new track. Past results keep their original track.
           </p>
         </div>
       </div>

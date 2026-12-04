@@ -33,7 +33,7 @@ export default function FeedbackPage() {
       await api.submitFeedback({ rating: rating || null, category: cat, message: msg.trim() || null });
       setDone(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't send — please try again.");
+      setError(e instanceof Error ? e.message : "Couldn’t send your feedback. Try again.");
     } finally {
       setBusy(false);
     }
@@ -43,17 +43,17 @@ export default function FeedbackPage() {
 
   return (
     <AppShell>
-      <div style={{ maxWidth: 600 }}>
+      <div className="feedback-page" style={{ maxWidth: 600 }}>
         {done ? (
           <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 18, boxShadow: "var(--sh)", padding: "40px 32px", textAlign: "center" }}>
             <div style={{ fontSize: 40 }}>💜</div>
             <h2 style={{ fontSize: 22, margin: "10px 0 6px" }}>Thank you!</h2>
-            <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 20px" }}>Every bit of feedback genuinely shapes what comes next.</p>
+            <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "0 0 20px" }}>Thanks for taking the time to write.</p>
             <button className="btn" onClick={() => router.push("/dashboard")}>Back to dashboard</button>
           </div>
         ) : (
           <>
-            <PageHeader eyebrow="We're listening" title="Tell us what you think 💜" subtitle="Acely is built by one developer, for you. Every bit of feedback shapes what comes next — good, bad, or a wild idea." />
+            <PageHeader eyebrow="We're listening" title="Tell us what you think 💜" subtitle="Found a bug or have an idea? Your message goes to the developer." />
             <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 18, boxShadow: "var(--sh)", padding: "26px 28px" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
@@ -61,7 +61,8 @@ export default function FeedbackPage() {
                 <div style={{ display: "flex", gap: 6 }}>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} onClick={() => setRating(n)} aria-label={`${n} star`}
-                      style={{ background: "none", border: "none", cursor: "pointer", fontSize: 30, lineHeight: 1, padding: 0, color: n <= rating ? "#f5b301" : "var(--line)" }}>★</button>
+                      className={n <= rating ? "feedback-star rated" : "feedback-star"}
+                      style={{ background: "none", border: "none", cursor: "pointer", fontSize: 30, lineHeight: 1, padding: 0 }}>★</button>
                   ))}
                 </div>
               </div>
@@ -71,10 +72,9 @@ export default function FeedbackPage() {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {CATS.map((c) => (
                     <button key={c.key} onClick={() => setCat(c.key)}
+                      className={cat === c.key ? "feedback-category selected" : "feedback-category"}
                       style={{ fontSize: 12.5, fontWeight: 700, borderRadius: 999, padding: "7px 13px", cursor: "pointer",
-                        border: "1px solid var(--line)",
-                        color: cat === c.key ? "#fff" : "var(--brandink)",
-                        background: cat === c.key ? "var(--grad)" : "var(--soft)" }}>{c.label}</button>
+                        color: cat === c.key ? "#fff" : "var(--brandink)" }}>{c.label}</button>
                   ))}
                 </div>
               </div>
@@ -82,7 +82,7 @@ export default function FeedbackPage() {
               <div>
                 <div style={field}>Your message</div>
                 <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} placeholder="Tell us what's on your mind…"
-                  style={{ width: "100%", border: "1px solid var(--line)", borderRadius: 11, padding: "11px 13px", fontFamily: "inherit", fontSize: 14, background: "var(--card)", color: "var(--ink)", resize: "none" }} />
+                  style={{ width: "100%", borderRadius: 11, padding: "11px 13px", fontFamily: "inherit", fontSize: 14, background: "var(--card)", color: "var(--ink)", resize: "none" }} />
               </div>
 
               {error && <p className="auth-error" style={{ margin: 0 }}>{error}</p>}

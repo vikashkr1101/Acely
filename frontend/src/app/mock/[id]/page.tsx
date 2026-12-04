@@ -12,19 +12,19 @@ import { scoreBand, verdictLabel } from "@/lib/score";
 const BAND_RING: Record<string, string> = { g: "#57e08a", a: "#f5b301", r: "#f0637a" };
 const BAND_CHIP: Record<string, string> = { g: "Strong", a: "Getting there", r: "Needs structure" };
 const BAND_REASSURE: Record<string, string> = {
-  r: "Your substance is stronger than your current delivery — this measures how it came across, not your ability.",
-  a: "You're close — a little more structure will lift this fast. This measures delivery, not ability.",
-  g: "Clear and well-structured — this is landing like a real interview answer.",
+  r: "Make the main point easier to follow by stating it first.",
+  a: "State your main point first, then explain it with an example.",
+  g: "Your main point and supporting details were easy to follow.",
 };
 const BAND_IMPRESS: Record<string, string> = {
-  r: "Real substance here — but it was hard to follow in a live interview.",
+  r: "Break your answer into shorter points so it’s easier to follow.",
   a: "A solid answer that a bit more structure would sharpen.",
-  g: "Clear, structured, and convincing — this lands.",
+  g: "Your reasoning was clear and well structured.",
 };
 // Generic, always-safe improvement cue per canonical axis (we don't have per-axis prose from the model).
 const AXIS_TIP: Record<string, string> = {
-  communication: "Finish one thought before the next — make one point at a time.",
-  technicalDepth: "Go one level deeper — explain the “why”, not just the “what”.",
+  communication: "Finish each point before moving on.",
+  technicalDepth: "Explain why you chose that approach.",
   relevance: "Answer the exact question first, then add supporting detail.",
   clarity: "Lead with your conclusion, then back it up.",
 };
@@ -37,12 +37,25 @@ const AXES = [
 
 const TIPS = [
   "Structure it: the situation, what you did, and the result.",
-  "Lead with your strongest point — you can add detail after.",
+  "Start with your strongest point and add supporting detail.",
   "It's fine to pause and think. Take your time.",
-  "Use a real example — specifics beat theory.",
-  "Say the outcome out loud — what changed because of you?",
+  "Give a specific example to support your point.",
+  "Describe what changed after you took action.",
   "Keep it to a minute or two, then stop. Concise is confident.",
 ];
+
+const KNOWLEDGE_TIPS = [
+  "Say what it is first, then how it works, then one example.",
+  "Explain the idea in your own words.",
+  "Not sure? Say what you do know, and where your understanding stops.",
+  "A small concrete example shows you really understand it.",
+];
+// Exam style: the length an answer of each size should be.
+const MARKS_TIP: Record<number, string> = {
+  2: "For 2 marks, state the definition or the key point in two or three sentences.",
+  5: "For 5 marks, cover four or five points and include an example.",
+  10: "For 10 marks, explain the concept and how it works, give an example, and discuss a comparison or limitation.",
+};
 
 /** Join text typed before switching to voice with what was then spoken. */
 function joinAnswer(a: string, b: string) {
@@ -67,6 +80,10 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
   const [answered, setAnswered] = useState(false);
   const [needNerves, setNeedNerves] = useState(false);
   const [nerveVal, setNerveVal] = useState(5);
+  const [nerveSet, setNerveSet] = useState(false); // the user actually moved the slider
+  // The strong example answer sits below the feedback; the pinned bar points at it until it is on screen.
+  const exampleRef = useRef<HTMLDivElement>(null);
+  const [exampleSeen, setExampleSeen] = useState(false);
   const [text, setText] = useState("");
   const [edited, setEdited] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +95,10 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
   // Text typed before switching to voice — new speech is appended after it instead of replacing it.
   const [carry, setCarry] = useState("");
   const typeRef = useRef<HTMLTextAreaElement>(null);
+  // Locked the instant an answer or "See my results" is sent, so two clicks in the same moment send one request.
+  const sendingRef = useRef(false);
+  // Retry scoring was tried and the AI is still busy.
+  const [stillBusy, setStillBusy] = useState(false);
   // retry loop (Practice): re-answer the same question, keep the first score to show the delta
   const [retrying, setRetrying] = useState(false);
   const [firstScore, setFirstScore] = useState<number | null>(null);
@@ -109,6 +130,9 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
         setIv(data);
         const first = data.questions.findIndex((q) => !q.answered);
         setIdx(first === -1 ? data.questions.length - 1 : first);
+        // Every question already answered (the tab was closed before finishing): show the last one as
+        // answered so "See my results" is right there, instead of asking for that answer again.
+        if (first === -1 && data.questions.length > 0) setAnswered(true);
         const skipPref = typeof window !== "undefined" && localStorage.getItem("ppl_skip_nerves") === "1";
         setNeedNerves(data.questions.every((q) => !q.answered) && !skipPref);
       })
@@ -152,6 +176,16 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
     if (el && voice.listening) el.scrollTop = el.scrollHeight;
   }, [voice.transcript, voice.listening]);
 
+  // Hide the "example answer is below" pointer once the example is actually in view.
+  const exampleShown = answered && !retrying && !!axes;
+  useEffect(() => {
+    const el = exampleRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setExampleSeen(e.isIntersecting), { threshold: 0.2 });
+    io.observe(el);
+    return () => { io.disconnect(); setExampleSeen(false); };
+  }, [idx, exampleShown]);
+
   if (!iv) {
     return (
       <div className="iv">
@@ -180,8 +214,8 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
             {scoreDone
               ? "One quick thing before you see it 👇"
               : scoring.current < scoring.total
-                ? `Scored ${scoring.current} of ${scoring.total} answers — evaluating each one properly, so this is honest.`
-                : "Almost there — finishing up…"}
+                ? `Scored ${scoring.current} of ${scoring.total} answers.`
+                : "Preparing your report…"}
           </p>
 
           {!fbActed ? (
@@ -213,42 +247,58 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
 
   // Calm entry (breathe + nerve check-in)
   if (needNerves) {
+    const roundSize = iv.questions.length;
     return (
       <div className="iv iv-scroll">
         <div className="iv-top"><Link href="/dashboard" className="iv-exit">← Exit</Link><div className="iv-brand"><span className="mk">A</span>Acely</div><span /></div>
-        <div className="iv-ready">
-          <div className="iv-breathe">breathe<br />in… out…</div>
-          <h2>{isCheckpoint ? "Your readiness check. Give it your best. 🧭" : isInterview ? "Your mock interview. Take a breath. 🌱" : "Take a breath. This is just practice. 🌱"}</h2>
-          <p className="say">
-            {isCheckpoint
-              ? "One honest measurement across every section — single-shot, so no retries. Answer each question in one go; you'll get your results at the end."
-              : isInterview
-                ? "A full run across every section. Answer each question in one go — you'll get your results at the end. No feedback in between."
-                : "No one's watching, nothing is recorded. Pause or stop anytime — and retry as often as you like."}
-          </p>
-          <div className="iv-chips">
-            <div className="iv-chip"><b>{iv.questions.length} question{iv.questions.length === 1 ? "" : "s"}</b>~10 min</div>
-            <div className="iv-chip"><b>Pause anytime</b>no rush</div>
-            <div className="iv-chip"><b>Private</b>only you see this</div>
-          </div>
-          <button className="iv-start" disabled={busy} onClick={async () => {
-            setBusy(true);
-            try { await api.nerves(iv.id, "BEFORE", nerveVal); } catch { /* non-blocking */ }
-            setBusy(false);
-            setNeedNerves(false);
-          }}>{busy ? "One sec…" : "Start when you're ready →"}</button>
-          <div className="iv-skip-row">
-            <button className="iv-skip" onClick={() => setNeedNerves(false)}>Skip the check-in →</button>
-            <button className="iv-skip" onClick={() => { try { localStorage.setItem("ppl_skip_nerves", "1"); } catch { /* ignore */ } setNeedNerves(false); }}>Skip this from now on</button>
-          </div>
+        {/* Two boxes: left settles the user, right says what this round is and starts it. */}
+        <div className="ivr-wrap">
+          <div className="ivr">
+            <div className="ivr-box ivr-calm">
+              <div className="iv-breathe">breathe<br />in… out…</div>
+              <h2>{isCheckpoint ? "Your readiness check. Give it your best. 🧭" : isInterview ? "Your mock interview. Take a breath. 🌱" : "Take a breath. This is just practice. 🌱"}</h2>
+              <p>
+                {isCheckpoint
+                  ? "Answer each question once. You’ll get your results at the end."
+                  : isInterview
+                    ? "Answer each question in one go. Scoring and feedback appear at the end."
+                    : "No rush. You can pause or stop at any time."}
+              </p>
+            </div>
 
-          {/* Optional nerve check-in — below the fold action so it never blocks starting. */}
-          <div className="iv-nerve">
-            <div className="iv-reframe">💡 <b>Feeling nervous?</b> That&apos;s normal — even good. Those nerves are energy. Use them. You&apos;ve got this.</div>
-            <div className="iv-nerve-q">Optional — how nervous do you feel? <span>Logging it lets you watch the nerves fade over time.</span></div>
-            <div className="iv-face">{faceFor(nerveVal)}</div>
-            <input className="iv-range" type="range" min={1} max={10} value={nerveVal} onChange={(e) => setNerveVal(Number(e.target.value))} />
-            <div className="iv-scale"><span>😌 Calm</span><span>😰 Very nervous</span></div>
+            <div className="ivr-box ivr-round">
+              <div className="ivr-kicker">{isCheckpoint ? "Readiness check" : isInterview ? "Mock interview" : "Practice round"}</div>
+              <div className="ivr-size">{roundSize} question{roundSize === 1 ? "" : "s"} <span>· about {Math.max(5, Math.round((roundSize * 2.5) / 5) * 5)} min</span></div>
+              <ul className="ivr-facts">
+                <li>{isInterview ? "Scored once, at the end" : "Feedback after every answer"}</li>
+                <li>Pause anytime</li>
+                <li>Only you see this</li>
+              </ul>
+
+              <div className="ivr-nerve">
+                <div className="ivr-nerve-h"><b>How nervous do you feel?</b><span>Optional</span></div>
+                <div className="ivr-nerve-row">
+                  <span className="ivr-face" aria-hidden="true">{faceFor(nerveVal)}</span>
+                  <div className="ivr-slide">
+                    <input className="iv-range" type="range" min={1} max={10} value={nerveVal} aria-label="How nervous do you feel, from 1 calm to 10 very nervous"
+                      onChange={(e) => { setNerveVal(Number(e.target.value)); setNerveSet(true); }} />
+                    <div className="ivr-scale"><span>Calm</span><span>Very nervous</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <button className="iv-start ivr-start" disabled={busy} onClick={async () => {
+                // The rating is optional: an untouched slider sends nothing, so no made-up "5" is saved.
+                if (nerveSet) {
+                  setBusy(true);
+                  try { await api.nerves(iv.id, "BEFORE", nerveVal); } catch { /* optional rating: never block the round on it */ }
+                  setBusy(false);
+                }
+                setError("");
+                setNeedNerves(false);
+              }}>{busy ? "One sec…" : "Start when you're ready →"}</button>
+              <button className="iv-skip ivr-skip" onClick={() => { try { localStorage.setItem("ppl_skip_nerves", "1"); } catch { /* ignore */ } setError(""); setNeedNerves(false); }}>Don&apos;t show this screen again</button>
+            </div>
           </div>
         </div>
       </div>
@@ -259,11 +309,36 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
   const total = iv.questions.length;
   const isLast = idx === total - 1;
   const allAnswered = iv.questions.every((x) => x.answered);
-  const tip = TIPS[idx % TIPS.length];
+  // Study / Resume sessions: a knowledge question wants facts, an exam question wants an answer sized to its marks.
+  const isKnowledge = q?.questionType === "KNOWLEDGE";
+  const marks = q?.marks ?? null;
+  const tip = marks != null
+    ? MARKS_TIP[marks] ?? `This question is worth ${marks} marks.`
+    : isKnowledge
+      ? KNOWLEDGE_TIPS[idx % KNOWLEDGE_TIPS.length]
+      : TIPS[idx % TIPS.length];
+  const fmtMarks = (v: number | null | undefined) => (v == null ? "-" : Number.isInteger(v) ? String(v) : v.toFixed(1));
+  // What the answer was judged against — the passage of their notes, or the resume line under test.
+  const sourceBox = q?.source ? (
+    <details className="iv-source" style={{ marginTop: 14, background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 14, padding: "12px 15px", textAlign: "left" }}>
+      <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#fff" }}>
+        {q.source.kind === "NOTES" ? "📄" : "📌"}{" "}
+        <span className="iv-followtag" style={{ marginLeft: 4, marginRight: 8 }}>{q.source.kind === "NOTES" ? "From your notes" : "From your resume"}</span>
+        {q.source.label}
+        {q.source.excerpt && <span style={{ fontWeight: 600, color: "rgba(255,255,255,0.55)" }}> · tap to see the {q.source.kind === "NOTES" ? "passage" : "line"}</span>}
+      </summary>
+      {q.source.excerpt && <p style={{ margin: "9px 0 0", fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.72)" }}>{q.source.excerpt}</p>}
+    </details>
+  ) : null;
 
   // Post-answer coaching (Practice only): score + the 4 axes → strongest signal, main limiter, signal chips.
-  const showCoaching = answered && !retrying && !isInterview && q?.score != null && !!axes;
+  // No AI provider could evaluate this answer: there is no real score to coach on.
+  const unchecked = answered && !retrying && !isInterview && !!q?.estimated;
+  const showCoaching = answered && !retrying && !isInterview && q?.score != null && !!axes && !unchecked;
+  // A very low score means the answer missed the question — "your delivery" coaching would be wrong.
+  const missed = (q?.score ?? 100) < 25;
   const band = scoreBand(q?.score);
+  const moveOn = (q?.score ?? 0) >= 60; // good enough: moving on is the highlighted step, not retrying
   const axisList = axes ? AXES.map((a) => ({ ...a, val: axes[a.key] })) : [];
   const axisMean = axisList.length ? axisList.reduce((s, a) => s + a.val, 0) / axisList.length : 0;
   const strongest = axisList.length ? axisList.reduce((m, a) => (a.val > m.val ? a : m)) : null;
@@ -275,8 +350,35 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
   const vDur = voice.durationMs() / 1000;
   const vSparse = isVoice && !voice.listening && vWords > 0 && vDur > 12 && vWords / vDur < 0.6;
 
+  // "Retry scoring": score the answer that is already saved. Nothing is retyped, and no new attempt
+  // or session is created.
+  async function rescore() {
+    if (!q || !iv || sendingRef.current) return;
+    sendingRef.current = true;
+    setBusy(true);
+    setError("");
+    setStillBusy(false);
+    try {
+      const fb = await api.rescore(iv.id, q.id);
+      setIv((prev) => prev && ({ ...prev, questions: prev.questions.map((x) => x.id === q.id
+        ? { ...x, feedback: fb.feedback, modelAnswer: fb.modelAnswer, score: fb.score, marksAwarded: fb.marksAwarded ?? null, source: fb.source ?? x.source, estimated: !!fb.estimated }
+        : x) }));
+      if (fb.estimated) setStillBusy(true);
+      else {
+        setFirstScore(fb.score);
+        setAxes({ communication: fb.communication, technicalDepth: fb.technicalDepth, relevance: fb.relevance, clarity: fb.clarity });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not score your answer");
+    } finally {
+      sendingRef.current = false;
+      setBusy(false);
+    }
+  }
+
   async function submit(transcript: string, delivery?: { paceWpm?: number; fillerWords: number; speechClarity?: number }) {
-    if (!transcript.trim() || !q) return;
+    if (!transcript.trim() || !q || sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -286,7 +388,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
         : await api.answer(iv!.id, q.id, transcript, delivery);
       setIv((prev) => {
         if (!prev) return prev;
-        let qs = prev.questions.map((x) => x.id === q.id ? { ...x, answered: true, answer: transcript, feedback: fb.feedback, modelAnswer: fb.modelAnswer, score: fb.score } : x);
+        let qs = prev.questions.map((x) => x.id === q.id ? { ...x, answered: true, answer: transcript, feedback: fb.feedback, modelAnswer: fb.modelAnswer, score: fb.score, marksAwarded: fb.marksAwarded ?? null, source: fb.source ?? x.source, estimated: !!fb.estimated } : x);
         // a live follow-up slots in right after the question that prompted it
         if (fb.followUp && !qs.some((x) => x.id === fb.followUp!.id)) {
           const pos = qs.findIndex((x) => x.id === q.id);
@@ -303,6 +405,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not score your answer");
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   }
@@ -331,6 +434,8 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
     setCarry(typed);
     setEdited(typed);
     setInputMode("voice");
+    // They asked to speak — start listening straight away instead of waiting for a second tap on the mic.
+    voice.start();
   }
   function startRetry() {
     setRetrying(true);
@@ -341,6 +446,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
     voice.reset();
   }
   function next() {
+    setStillBusy(false);
     setAnswered(false);
     setRetrying(false);
     setFirstScore(null);
@@ -354,6 +460,8 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
     if (idx < total - 1) setIdx(idx + 1);
   }
   async function finish() {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -376,6 +484,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
       router.push(`/reports/${iv!.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not finish");
+      sendingRef.current = false;
       setBusy(false);
       setScoring(null);
     }
@@ -408,18 +517,17 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
         <div className={`iv-coach${showCoaching ? " ivc-heardwrap" : ""}`}>
           {showCoaching ? (
             <>
-              <div className="ivc-lh"><span className="ic">💬</span><div><b>What interviewers heard</b><span>Your answer impression</span></div></div>
+              <div className="ivc-lh"><span className="ic">💬</span><div><b>{isKnowledge ? "How your answer landed" : "What interviewers heard"}</b><span>Your answer impression</span></div></div>
               <div className="ivc-impress">
                 <div className="row">
-                  <span className={`ivc-chip ${band === "g" ? "good" : "warn"}`}>{BAND_CHIP[band]}</span>
-                  <span className="big">{q?.score}<small>/100</small></span>
+                  <span className={`ivc-chip ${band === "g" ? "good" : "warn"}`}>{missed ? "Missed the question" : BAND_CHIP[band]}</span>
                 </div>
-                <p>{BAND_IMPRESS[band]}</p>
+                <p>{missed ? "This answer didn't get to what the question asked." : BAND_IMPRESS[band]}</p>
               </div>
-              {strongest && (
+              {strongest && weakest && strongest.key !== weakest.key && strongest.val > weakest.val && (
                 <div className="ivc-sig">
                   <div className="l"><span>Strongest signal</span><span className="ivc-chip good">{strongest.label}</span></div>
-                  <b>Your {strongest.label.toLowerCase()} came through — keep building on it.</b>
+                  <b>Of the four areas we score, this one held up best in this answer.</b>
                 </div>
               )}
               {weakest && (
@@ -430,7 +538,9 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
               )}
               <div className="ivc-goal">
                 <div className="l">◎ Next answer goal</div>
-                <p>Use a simple shape: Situation → your Decision → the Trade-off → the Result.</p>
+                <p>{isKnowledge
+                  ? "Use a simple shape: what it is → how it works → one example."
+                  : "Use a simple shape: Situation → your Decision → the Trade-off → the Result."}</p>
               </div>
             </>
           ) : (
@@ -442,9 +552,9 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                   ? (voice.status === "reconnecting"
                       ? <><span className="d amber" /> Reconnecting voice…</>
                       : voice.status === "blocked"
-                        ? <>🔴 Mic blocked — allow it in your browser</>
+                        ? <>🔴 Microphone blocked. Allow access in your browser.</>
                         : voice.listening
-                          ? <><span className="d" /> Listening — take your time</>
+                          ? <><span className="d" /> Listening…</>
                           : speaking
                             ? <><span className="d" /> Reading the question…</>
                             : <>⚪ Tap the mic when you&apos;re ready</>)
@@ -460,12 +570,17 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
         </div>
 
         <div className="iv-answer">
-          <div className="iv-qlabel">Question {idx + 1}{q?.followUp && <span className="iv-followtag">↳ Follow-up</span>}</div>
+          <div className="iv-qlabel">
+            Question {idx + 1}
+            {q?.followUp && <span className="iv-followtag">↳ Follow-up</span>}
+            {marks != null && <span className="iv-followtag">{marks} marks</span>}
+            {q?.source?.kind === "RESUME" && <span className="iv-followtag">From your resume · {q.source.label}</span>}
+          </div>
           <div className="iv-q">{q?.text}</div>
           {!answered && <button className="iv-replay" onClick={() => q && readAloud(q.text)}>🔊 Repeat question</button>}
 
           {retrying && (
-            <div className="iv-retry-note">↻ Retry — improve on your last answer{firstScore != null ? ` (scored ${firstScore})` : ""}. Edit it or start fresh.</div>
+            <div className="iv-retry-note">↻ Retry your last answer{firstScore != null ? ` (scored ${firstScore})` : ""}. Edit it or start fresh.</div>
           )}
 
           {(!answered || retrying) ? (
@@ -473,13 +588,13 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
               <>
                 <div className="iv-transcript" ref={transcriptRef}>
                   <div className="iv-tlabel iv-tlabel-row">
-                    <span>{voice.listening ? "Your answer, live" : edited ? "Your answer — fix any mis-heard words ✏️" : "Your answer"}</span>
+                    <span>{voice.listening ? "Your answer, live" : edited ? "Review your transcript" : "Your answer"}</span>
                     <button type="button" className="iv-switch" onClick={switchToType} disabled={busy}>⌨️ Type instead</button>
                   </div>
                   {voice.listening ? (
                     <p>{(carry ? joinAnswer(carry, voice.transcript) : voice.transcript) || "Listening…"}<span className="iv-caret" /></p>
                   ) : edited ? (
-                    <textarea className="iv-textarea" value={edited} onChange={(e) => setEdited(e.target.value)} rows={4} />
+                    <textarea className="iv-textarea" value={edited} onChange={(e) => setEdited(e.target.value)} rows={4} disabled={busy} />
                   ) : (
                     <p style={{ color: "var(--faint)" }}>Tap the mic and start speaking.</p>
                   )}
@@ -488,11 +603,11 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                   <p className="iv-warn">🎤 Microphone access is blocked. Allow it in your browser&apos;s site settings, or{" "}
                     <button type="button" className="iv-inline-link" onClick={switchToType}>type your answer instead</button>.</p>
                 )}
-                {vSparse && <p className="iv-warn">⚠️ We may have missed part of your voice — please review the transcript above before submitting.</p>}
+                {vSparse && <p className="iv-warn">⚠️ Review the transcript before submitting. Some words may be missing.</p>}
                 <div className="iv-tip">💡 <span>{tip}</span></div>
                 <div className="iv-controls">
-                  <button className={`iv-mic${voice.listening ? " live" : ""}`} onClick={voice.listening ? voice.stop : voice.start} aria-label={voice.listening ? "Stop" : "Speak"}>{voice.listening ? "■" : "🎤"}</button>
-                  <span className="iv-hint">{voice.listening ? "Recording — tap to pause" : "Tap to speak"}</span>
+                  <button className={`iv-mic${voice.listening ? " live" : ""}`} onClick={voice.listening ? voice.stop : voice.start} disabled={busy} style={busy ? { opacity: 0.45, cursor: "not-allowed" } : undefined} aria-label={voice.listening ? "Stop" : "Speak"}>{voice.listening ? "■" : "🎤"}</button>
+                  <span className="iv-hint">{busy ? "Checking your answer…" : voice.listening ? "Tap to pause" : edited ? "Tap to add more" : "Tap to speak"}</span>
                   <button className="iv-submit" onClick={submitVoice} disabled={busy || !(edited || voice.transcript).trim()}>{busy ? (isInterview ? "Saving…" : "Scoring…") : "Submit answer →"}</button>
                 </div>
               </>
@@ -505,7 +620,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                       <button type="button" className="iv-switch" onClick={switchToVoice} disabled={busy}>🎤 Speak instead</button>
                     )}
                   </div>
-                  <textarea ref={typeRef} className="iv-textarea" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your answer… take your time." rows={4} />
+                  <textarea ref={typeRef} className="iv-textarea" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your answer… take your time." rows={4} disabled={busy} />
                 </div>
                 <div className="iv-tip">💡 <span>{tip}</span></div>
                 <div className="iv-controls">
@@ -519,12 +634,12 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
               <div className="iv-fb">
                 <div className="sc">✓ Answer saved</div>
                 <p className="ft">{isCheckpoint
-                  ? "This is a single-shot measurement — nothing's scored until the end. Keep going."
-                  : "Nothing's scored until the end — you'll get your full results after the last question."}</p>
+                  ? "Your Readiness Check is scored after the last answer."
+                  : "Your results will appear after the last answer."}</p>
                 <div className="iv-controls">
                   {!isLast
-                    ? <button className="iv-submit" style={{ marginLeft: 0 }} onClick={next}>Next question →</button>
-                    : <button className="iv-submit" style={{ marginLeft: 0 }} onClick={finish} disabled={busy || !allAnswered}>{busy ? "Scoring…" : "See my results 🎯"}</button>}
+                    ? <button className="iv-submit" onClick={next}>Next question →</button>
+                    : <button className="iv-submit" onClick={finish} disabled={busy || !allAnswered}>{busy ? "Scoring…" : "See my results 🎯"}</button>}
                 </div>
               </div>
             ) : showCoaching ? (
@@ -533,7 +648,9 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                   <div className="ivc-ring" style={{ ["--p" as string]: `${q?.score}`, ["--c" as string]: BAND_RING[band] }}><b>{q?.score}<small>/100</small></b></div>
                   <div className="ivc-scbody">
                     <div className="ivc-verdicts">
-                      <span className="ivc-vpill">{verdictLabel(q?.score)}</span>
+                      {marks != null
+                        ? <span className="ivc-vpill">{fmtMarks(q?.marksAwarded)} / {marks} marks</span>
+                        : !isKnowledge && <span className="ivc-vpill">{verdictLabel(q?.score)}</span>}
                       {weakest && <span className="ivc-vpill warn">{weakest.label} is the main limiter</span>}
                       {hasRetried && firstScore != null && q?.score != null && (
                         <span className={`ivc-vpill ${q.score - firstScore > 0 ? "up" : q.score - firstScore < 0 ? "down" : ""}`}>
@@ -541,7 +658,7 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                         </span>
                       )}
                     </div>
-                    <p className="ivc-reassure">{BAND_REASSURE[band]}</p>
+                    <p className="ivc-reassure">{missed ? "That's what practice is for. Read the example answer below, then retry this one." : BAND_REASSURE[band]}</p>
                   </div>
                 </div>
 
@@ -555,15 +672,19 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                   </div>
                 </div>
 
-                <div className="ivc-actions">
-                  <button className="ivc-retry" onClick={startRetry} disabled={busy}>↻ Retry this answer</button>
-                  {!isLast
-                    ? <button className="ivc-next" onClick={next}>Next question →</button>
-                    : <button className="ivc-next" onClick={finish} disabled={busy || !allAnswered}>{busy ? "Finishing…" : "See my results 🎯"}</button>}
-                </div>
+                {sourceBox}
               </>
             ) : (
               <div className="iv-fb">
+                {unchecked ? (
+                  <>
+                    <div className="sc">⚠️ Answer saved · scoring unavailable</div>
+                    <p className="ft">Your answer is saved. Our AI was too busy to score it just now, so it has no score{marks != null ? " or marks" : ""} yet. Tap <b>Retry scoring</b> to score this same answer. You don&apos;t need to type it again, and it doesn&apos;t use another session.</p>
+                    {stillBusy && <p className="ft" role="status"><b>Still busy.</b> Your answer is safe. Try again in a minute, or carry on and retry from your report.</p>}
+                    <button className="iv-submit" style={{ marginLeft: 0, marginBottom: 12 }} onClick={rescore} disabled={busy}>{busy ? "Scoring…" : "↻ Retry scoring"}</button>
+                  </>
+                ) : (
+                <>
                 <div className="sc">
                   Score <b>{q?.score}</b>/100
                   {hasRetried && firstScore != null && q?.score != null && (
@@ -575,7 +696,10 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
                 </div>
                 <p className="ft">{q?.feedback}</p>
                 {q?.modelAnswer && <details><summary>See a strong example answer</summary><p>{q.modelAnswer}</p></details>}
-                <div className="iv-controls">
+                {sourceBox}
+                </>
+                )}
+                <div className="iv-controls" style={{ justifyContent: "flex-end" }}>
                   {q?.score != null && (
                     <button className="iv-retry-btn" onClick={startRetry} disabled={busy}>↻ Retry this answer</button>
                   )}
@@ -591,10 +715,30 @@ export default function MockPage({ params }: { params: Promise<{ id: string }> }
       </div>
 
       {showCoaching && q?.modelAnswer && (
-        <div className="ivc-example">
+        <div className="ivc-example" ref={exampleRef}>
           <div className="h">💡 A strong example answer</div>
           <p className={`body${showFull ? "" : " fade"}`}>{q.modelAnswer}</p>
           {!showFull && <button className="ivc-more" onClick={() => setShowFull(true)}>Show full answer ▾</button>}
+        </div>
+      )}
+
+      {/* Pinned to the bottom of the screen, so the next step is always one tap away while reading.
+          A low score highlights Retry; a good one highlights moving on. */}
+      {showCoaching && (
+        <div className="ivc-bar">
+          <div className="ivc-bar-in">
+            {q?.modelAnswer && !exampleSeen && (
+              <button type="button" className="ivc-hint" onClick={() => exampleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                💡 A strong example answer is below <span aria-hidden="true">↓</span>
+              </button>
+            )}
+            <div className="ivc-bar-btns">
+              <button className={moveOn ? "ivc-next" : "ivc-retry"} onClick={startRetry} disabled={busy}>↻ Retry this answer</button>
+              {!isLast
+                ? <button className={moveOn ? "ivc-retry" : "ivc-next"} onClick={next}>Next question →</button>
+                : <button className={moveOn ? "ivc-retry" : "ivc-next"} onClick={finish} disabled={busy || !allAnswered}>{busy ? "Finishing…" : "See my results 🎯"}</button>}
+            </div>
+          </div>
         </div>
       )}
     </div>

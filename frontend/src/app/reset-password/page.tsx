@@ -27,7 +27,7 @@ export default function ResetPasswordPage() {
       return;
     }
     if (!token) {
-      setError("This link is missing its token — please request a new one.");
+      setError("This password reset link is incomplete. Request a new one.");
       return;
     }
     setLoading(true);

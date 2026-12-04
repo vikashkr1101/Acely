@@ -1,0 +1,46 @@
+@media (max-width: 600px) {
+  .hero:global(.hero) {
+    gap: 22px;
+    padding-block: 30px 20px;
+  }
+
+  .hero :global(.lede) {
+    margin-bottom: 16px;
+  }
+
+  .hero :global(.trust) {
+    margin-top: 14px;
+    gap: 6px 16px;
+  }
+
+  :global(.lp) .actions:global(.cta) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .actions :global(.btn) {
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .section:global(.lp-sec) {
+    padding-block: 20px 24px;
+  }
+
+  .previews :global(.lp-shot) {
+    min-height: auto;
+  }
+
+  .previews :global(.lp-qrow span),
+  .previews :global(.lp-line span) {
+    white-space: normal;
+    text-overflow: clip;
+  }
+
+  .footer :global(.lp-foot a) {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}

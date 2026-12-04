@@ -22,3 +22,6 @@ backend/.env
 # Local AI-assistant context (not for the repo)
 CLAUDE.md
 /.claude/
+
+# Browser test runs write this when started from the project folder
+debug.log
